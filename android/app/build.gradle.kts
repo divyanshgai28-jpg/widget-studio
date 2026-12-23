@@ -7,7 +7,7 @@ plugins {
 
 // Single source of truth (ADR-025): the specs, templates, schema, prompts and fonts live in the
 // iOS tree and are copied in at build time, never duplicated in android/.
-val repoRoot = rootProject.projectDir.parentFile
+val repoRoot = if (File(rootProject.projectDir, "ios").exists()) rootProject.projectDir else rootProject.projectDir.parentFile
 val kitResources = File(repoRoot, "ios/WidgetKitCore/Sources/WidgetKitCore")
 val sharedAssets = layout.buildDirectory.dir("generated/shared/assets")
 val sharedRes = layout.buildDirectory.dir("generated/shared/res")
@@ -109,6 +109,19 @@ kotlin {
 }
 
 tasks.named("preBuild") { dependsOn(copySharedAssets, copySharedFonts) }
+
+tasks.named("assembleDebug") {
+    doLast {
+        val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk").get().asFile
+        if (apk.exists()) {
+            val rootApk = File(repoRoot, "app/build/outputs/apk/debug/app-debug.apk")
+            if (rootApk.canonicalPath != apk.canonicalPath) {
+                rootApk.parentFile.mkdirs()
+                apk.copyTo(rootApk, overwrite = true)
+            }
+        }
+    }
+}
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.06.00")

@@ -5,6 +5,10 @@ docs/reference/*.jpg
 docs/ai-eval/ref-*
 
 # Android (M7)
+.gradle/
+build/
+app/build/
+local.properties
 android/.gradle/
 android/build/
 android/app/build/
