@@ -1,34 +1,20 @@
-# Third-party inspiration image (brief §6): kept local, not published in the public repo.
-docs/reference/*.jpg
+*.iml
+.gradle
+/local.properties
+/.idea
 .DS_Store
-# Crops of the third-party reference image: local only, never published (ADR-019).
-docs/ai-eval/ref-*
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
 
-# Android (M7)
-.gradle/
-build/
-app/build/
-local.properties
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
-*.p12
-*.jks
-*.keystore
-
-# Owner's private test images and anything made from them (renders, side-by-sides, JSON): never committed.
-private-eval/
-private-eval-out/
-
-# Apple signing material and API keys (ADR-041): only in the GitHub "app-store" environment secrets.
-*.p8
-*.cer
-*.certSigningRequest
-*.mobileprovision
-*.provisionprofile
-*.pem
-*.pfx
-AuthKey_*
-.env
-.env.*
+# Internal environment files
+.bash_logout
+.bashrc
+.profile
+.gitconfig
+.gemini/
+.local/

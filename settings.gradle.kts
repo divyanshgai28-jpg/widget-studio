@@ -16,4 +16,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "WidgetStudio"
 include(":app")
-project(":app").projectDir = file("android/app")

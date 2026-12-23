@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Widget Plate -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M32,26h44c6.6,0 12,5.4 12,12v32c0,6.6 -5.4,12 -12,12H32c-6.6,0 -12,-5.4 -12,-12V38c0,-6.6 5.4,-12 12,-12z" />
+    <!-- Inner Accent Element 1 (Widget Header Bar) -->
+    <path
+        android:fillColor="#0381FE"
+        android:pathData="M30,36h22c2.2,0 4,1.8 4,4v2c0,2.2 -1.8,4 -4,4H30c-2.2,0 -4,-1.8 -4,-4v-2c0,-2.2 1.8,-4 4,-4z" />
+    <!-- Inner Accent Element 2 (Check / Toggle) -->
+    <path
+        android:fillColor="#7B68EE"
+        android:pathData="M66,36h12c2.2,0 4,1.8 4,4v2c0,2.2 -1.8,4 -4,4H66c-2.2,0 -4,-1.8 -4,-4v-2c0,-2.2 1.8,-4 4,-4z" />
+    <!-- Secondary Row Elements -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M30,52h48c2.2,0 4,1.8 4,4v2c0,2.2 -1.8,4 -4,4H30c-2.2,0 -4,-1.8 -4,-4v-2c0,-2.2 1.8,-4 4,-4z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M30,66h32c2.2,0 4,1.8 4,4v2c0,2.2 -1.8,4 -4,4H30c-2.2,0 -4,-1.8 -4,-4v-2c0,-2.2 1.8,-4 4,-4z" />
+</vector>
