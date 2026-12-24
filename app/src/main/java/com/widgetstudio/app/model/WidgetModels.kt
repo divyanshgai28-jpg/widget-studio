@@ -1,6 +1,18 @@
 package com.widgetstudio.app.model
 
+import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.Serializable
+import java.util.UUID
+
+@Serializable
+enum class WidgetArchetype(val displayName: String, val shortDesc: String, val iconSymbol: String) {
+    CHECKLIST("Tasks & Goals", "Interactive Checklist", "✓"),
+    TIMER("Focus & Flow", "Pomodoro & Timers", "⏱"),
+    QUOTE("Daily Brief", "Quotes & Affirmations", "❝"),
+    DEVICE_STATS("Device Glance", "Battery & System", "⚡"),
+    COUNTER("Habit Counter", "Tap + / − Goals", "💧"),
+    LIVE_METRIC("Live API Metric", "Weather & Markets", "🌐")
+}
 
 @Serializable
 enum class WidgetSize(val label: String, val cellsText: String, val widthDp: Int, val heightDp: Int) {
@@ -10,13 +22,13 @@ enum class WidgetSize(val label: String, val cellsText: String, val widthDp: Int
 
 @Serializable
 enum class WidgetStyle(val label: String, val description: String) {
-    SOLID_MATERIAL_YOU("Expressive Peach Solid", "Warm pastel peach surface with Material 3 Expressive tint"),
-    ONE_UI_FROSTED_GLASS("Peach Frosted Glass", "Translucent glass effect with warm peach highlights")
+    SOLID_MATERIAL_YOU("Solid Material You", "Clean dynamic surface with Material You Monet tint"),
+    ONE_UI_FROSTED_GLASS("One UI Frosted Glass", "Translucent glass blur tailored for Samsung One UI")
 }
 
 @Serializable
 enum class AccentPalette(val label: String, val primaryHex: String, val containerHex: String) {
-    EXPRESSIVE_PEACH("Expressive Peach", "#F96A4A", "#FFDBCF"),
+    EXPRESSIVE_PEACH("Primary Peach", "#F96A4A", "#FFDBCF"),
     WARM_CORAL("Warm Coral", "#FF7A59", "#FFE4DC"),
     APRICOT_CREAM("Apricot Cream", "#FA8C68", "#FFF0EA"),
     EMERALD_MINT("Mint Sage", "#059669", "#D1FAE5"),
@@ -51,35 +63,78 @@ data class FocusTimerState(
 
 @Serializable
 data class DeviceDashboardState(
-    val batteryPercent: Int = 88,
+    val batteryPercent: Int = 82,
     val isCharging: Boolean = false,
     val greeting: String = "Good afternoon",
     val formattedDate: String = "Thursday, Dec 24",
-    val formattedTime: String = "14:50",
-    val storagePercent: Int = 42,
-    val wifiConnected: Boolean = true
+    val formattedTime: String = "16:40",
+    val storagePercent: Int = 41,
+    val wifiConnected: Boolean = true,
+    val networkLabel: String = "Wi-Fi 6",
+    val batteryStatusNote: String = "Optimal",
+    val storageStatusNote: String = "Fast UFS"
 )
 
 @Serializable
 data class WidgetBlueprint(
-    val id: String,
-    val type: WidgetType,
+    val id: String = UUID.randomUUID().toString(),
+    val slot: Int = 1,
+    val archetype: WidgetArchetype = WidgetArchetype.CHECKLIST,
     val title: String,
     val subtitle: String = "",
-    val size: WidgetSize = type.defaultSize,
-    val style: WidgetStyle = WidgetStyle.SOLID_MATERIAL_YOU,
-    val accent: AccentPalette = AccentPalette.EXPRESSIVE_PEACH,
+    val primaryMetric: String = "",
+    val quoteAuthor: String? = null,
+    val timerSeconds: Int? = 1500,
+    val timerRemaining: Int = 1500,
+    val timerRunning: Boolean = false,
+    val counterValue: Int = 4,
+    val counterTarget: Int = 8,
+    val counterUnit: String = "cups",
+    val progress: Float? = null,
+    val items: List<String> = emptyList(),
+    val checkedStates: List<Boolean> = emptyList(),
+    val accentTone: String = "PRIMARY", // PRIMARY, SECONDARY, TERTIARY, ERROR
+    val surfaceStyle: String = "SOLID", // SOLID, GLASS
+    val size: WidgetSize = WidgetSize.SIZE_4X2,
     val cornerRadiusDp: Int = 28,
     val customText: String = "",
-    val showRefreshButton: Boolean = true,
-    val showBatteryBadge: Boolean = true,
-    val opacityPercent: Int = 85,
+    val apiUrl: String? = null,
+    val apiJsonPath: String? = null,
+    val apiUnit: String? = null,
+    val lastPrompt: String = "",
+    val lastUpdated: String = "Just now",
     val lastUpdatedMillis: Long = System.currentTimeMillis()
-)
+) {
+    // Backwards-compatibility helpers for existing widgets
+    val type: WidgetType
+        get() = when (archetype) {
+            WidgetArchetype.CHECKLIST -> WidgetType.TASKS
+            WidgetArchetype.TIMER -> WidgetType.FOCUS_TIMER
+            WidgetArchetype.DEVICE_STATS -> WidgetType.DEVICE_DASHBOARD
+            WidgetArchetype.QUOTE -> WidgetType.DAILY_QUOTE
+            WidgetArchetype.COUNTER -> WidgetType.TASKS
+            WidgetArchetype.LIVE_METRIC -> WidgetType.DEVICE_DASHBOARD
+        }
+
+    val style: WidgetStyle
+        get() = if (surfaceStyle.equals("GLASS", ignoreCase = true)) {
+            WidgetStyle.ONE_UI_FROSTED_GLASS
+        } else {
+            WidgetStyle.SOLID_MATERIAL_YOU
+        }
+
+    val accent: AccentPalette
+        get() = when (accentTone.uppercase()) {
+            "SECONDARY" -> AccentPalette.MIDNIGHT_SLATE
+            "TERTIARY" -> AccentPalette.EMERALD_MINT
+            "ERROR" -> AccentPalette.WARM_CORAL
+            else -> AccentPalette.EXPRESSIVE_PEACH
+        }
+}
 
 data class WidgetThemeColors(
-    val bgColor: androidx.compose.ui.graphics.Color,
-    val cardSurface: androidx.compose.ui.graphics.Color,
-    val textPrimary: androidx.compose.ui.graphics.Color,
-    val textSecondary: androidx.compose.ui.graphics.Color
+    val bgColor: Color,
+    val cardSurface: Color,
+    val textPrimary: Color,
+    val textSecondary: Color
 )

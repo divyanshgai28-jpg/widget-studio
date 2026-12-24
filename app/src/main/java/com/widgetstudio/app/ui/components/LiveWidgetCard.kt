@@ -1,10 +1,12 @@
 package com.widgetstudio.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,94 +25,118 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.widgetstudio.app.model.AccentPalette
+import com.widgetstudio.app.data.DeviceTelemetryManager
 import com.widgetstudio.app.model.DeviceDashboardState
 import com.widgetstudio.app.model.FocusTimerState
 import com.widgetstudio.app.model.TaskItem
+import com.widgetstudio.app.model.WidgetArchetype
 import com.widgetstudio.app.model.WidgetBlueprint
 import com.widgetstudio.app.model.WidgetSize
-import com.widgetstudio.app.model.WidgetStyle
-import com.widgetstudio.app.model.WidgetType
+import kotlinx.coroutines.delay
 
 @Composable
 fun LiveWidgetCard(
     blueprint: WidgetBlueprint,
-    tasks: List<TaskItem>,
-    timerState: FocusTimerState,
-    dashboardState: DeviceDashboardState,
     modifier: Modifier = Modifier,
+    tasks: List<TaskItem> = emptyList(),
+    timerState: FocusTimerState = FocusTimerState(),
+    dashboardState: DeviceDashboardState = DeviceDashboardState(),
+    onBlueprintUpdate: ((WidgetBlueprint) -> Unit)? = null,
     onToggleTask: (String) -> Unit = {},
     onToggleTimer: () -> Unit = {},
     onResetTimer: () -> Unit = {},
-    onRefreshDashboard: () -> Unit = {}
+    onRefreshDashboard: () -> Unit = {},
+    onRefreshLiveMetric: (() -> Unit)? = null
 ) {
-    val cornerRadius = blueprint.cornerRadiusDp.dp
-    val shape = RoundedCornerShape(cornerRadius)
+    val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
+    val isGlass = blueprint.surfaceStyle.equals("GLASS", ignoreCase = true)
+    val isWide = blueprint.size == WidgetSize.SIZE_4X2
 
-    val primaryColor = try {
-        Color(android.graphics.Color.parseColor(blueprint.accent.primaryHex))
-    } catch (e: Exception) {
-        MaterialTheme.colorScheme.primary
+    // Dynamic Material You Tone Resolution
+    val accentColor = when (blueprint.accentTone.uppercase()) {
+        "SECONDARY" -> MaterialTheme.colorScheme.secondary
+        "TERTIARY" -> MaterialTheme.colorScheme.tertiary
+        "ERROR" -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
     }
 
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val accentContainer = when (blueprint.accentTone.uppercase()) {
+        "SECONDARY" -> MaterialTheme.colorScheme.secondaryContainer
+        "TERTIARY" -> MaterialTheme.colorScheme.tertiaryContainer
+        "ERROR" -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
 
-    val (cardBg, borderStroke, contentColor) = when (blueprint.style) {
-        WidgetStyle.SOLID_MATERIAL_YOU -> {
-            val bgBrush = if (isDark) {
-                Brush.verticalGradient(listOf(Color(0xFF2D1F1A), Color(0xFF231612)))
-            } else {
-                Brush.verticalGradient(listOf(Color(0xFFFFF2EC), Color(0xFFFCE5DB)))
-            }
-            Triple(
-                bgBrush,
-                BorderStroke(
-                    1.5.dp,
-                    if (isDark) Color(0xFF5A392F) else Color(0xFFFFCCBA)
-                ),
-                if (isDark) Color(0xFFFCECE6) else Color(0xFF3E150A)
-            )
+    val onAccentContainer = when (blueprint.accentTone.uppercase()) {
+        "SECONDARY" -> MaterialTheme.colorScheme.onSecondaryContainer
+        "TERTIARY" -> MaterialTheme.colorScheme.onTertiaryContainer
+        "ERROR" -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
+    val shape = RoundedCornerShape(blueprint.cornerRadiusDp.dp)
+
+    // Solid Material You vs One UI Frosted Glass Surface
+    val cardBackground: Brush = if (isGlass) {
+        if (isDark) {
+            Brush.verticalGradient(listOf(Color(0xCC261D19), Color(0xB31A1310)))
+        } else {
+            Brush.verticalGradient(listOf(Color(0xE6FFFFFF), Color(0xCCFBF2EC)))
         }
-        WidgetStyle.ONE_UI_FROSTED_GLASS -> {
-            val glassBrush = if (isDark) {
-                Brush.verticalGradient(listOf(Color(0xE62A1B16), Color(0xCC1A100C)))
-            } else {
-                Brush.verticalGradient(listOf(Color(0xF2FFFFFF), Color(0xEBFFF0EA)))
-            }
-            Triple(
-                glassBrush,
-                BorderStroke(
-                    1.dp,
-                    if (isDark) Color(0x40FFB59D) else Color(0x99FFDBCF)
-                ),
-                if (isDark) Color(0xFFFCECE6) else Color(0xFF2F1208)
-            )
+    } else {
+        if (isDark) {
+            Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surfaceContainerLow))
+        } else {
+            Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.colorScheme.surfaceContainerLow))
         }
+    }
+
+    val borderStroke = if (isGlass) {
+        BorderStroke(
+            1.dp,
+            if (isDark) Color(0x40FFFFFF) else Color(0x80FFFFFF)
+        )
+    } else {
+        BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
     }
 
     Surface(
         modifier = modifier
-            .shadow(elevation = 10.dp, shape = shape, spotColor = primaryColor.copy(alpha = 0.25f)),
+            .shadow(
+                elevation = if (isGlass) 12.dp else 6.dp,
+                shape = shape,
+                spotColor = accentColor.copy(alpha = 0.25f)
+            ),
         shape = shape,
         color = Color.Transparent,
         border = borderStroke
@@ -118,132 +144,207 @@ fun LiveWidgetCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(cardBg)
+                .background(cardBackground)
                 .padding(14.dp)
         ) {
-            when (blueprint.type) {
-                WidgetType.TASKS -> TasksWidgetContent(
+            when (blueprint.archetype) {
+                WidgetArchetype.CHECKLIST -> ChecklistContent(
                     blueprint = blueprint,
-                    tasks = tasks,
-                    primaryColor = primaryColor,
-                    contentColor = contentColor,
-                    onToggleTask = onToggleTask
+                    isWide = isWide,
+                    accentColor = accentColor,
+                    accentContainer = accentContainer,
+                    onAccentContainer = onAccentContainer,
+                    onUpdate = onBlueprintUpdate
                 )
-                WidgetType.FOCUS_TIMER -> FocusTimerWidgetContent(
+                WidgetArchetype.TIMER -> TimerContent(
                     blueprint = blueprint,
-                    timerState = timerState,
-                    primaryColor = primaryColor,
-                    contentColor = contentColor,
-                    onToggleTimer = onToggleTimer,
-                    onResetTimer = onResetTimer
+                    accentColor = accentColor,
+                    accentContainer = accentContainer,
+                    onAccentContainer = onAccentContainer,
+                    onUpdate = onBlueprintUpdate
                 )
-                WidgetType.DEVICE_DASHBOARD -> DeviceDashboardWidgetContent(
+                WidgetArchetype.COUNTER -> CounterContent(
                     blueprint = blueprint,
-                    dashboardState = dashboardState,
-                    primaryColor = primaryColor,
-                    contentColor = contentColor,
-                    onRefreshDashboard = onRefreshDashboard
+                    accentColor = accentColor,
+                    accentContainer = accentContainer,
+                    onAccentContainer = onAccentContainer,
+                    onUpdate = onBlueprintUpdate
                 )
-                WidgetType.DAILY_QUOTE -> DailyQuoteWidgetContent(
+                WidgetArchetype.DEVICE_STATS -> DeviceStatsContent(
                     blueprint = blueprint,
-                    primaryColor = primaryColor,
-                    contentColor = contentColor
+                    isWide = isWide,
+                    accentColor = accentColor,
+                    accentContainer = accentContainer,
+                    onAccentContainer = onAccentContainer,
+                    onRefresh = { onRefreshDashboard() }
+                )
+                WidgetArchetype.QUOTE -> QuoteContent(
+                    blueprint = blueprint,
+                    accentColor = accentColor,
+                    accentContainer = accentContainer,
+                    onAccentContainer = onAccentContainer,
+                    onRefresh = onRefreshLiveMetric
+                )
+                WidgetArchetype.LIVE_METRIC -> LiveMetricContent(
+                    blueprint = blueprint,
+                    accentColor = accentColor,
+                    accentContainer = accentContainer,
+                    onAccentContainer = onAccentContainer,
+                    onRefresh = onRefreshLiveMetric
                 )
             }
         }
     }
 }
 
+// -----------------------------------------------------------------------------
+// 1. CHECKLIST CONTENT (Strictly capped items to prevent clipping)
+// -----------------------------------------------------------------------------
 @Composable
-private fun TasksWidgetContent(
+private fun ChecklistContent(
     blueprint: WidgetBlueprint,
-    tasks: List<TaskItem>,
-    primaryColor: Color,
-    contentColor: Color,
-    onToggleTask: (String) -> Unit
+    isWide: Boolean,
+    accentColor: Color,
+    accentContainer: Color,
+    onAccentContainer: Color,
+    onUpdate: ((WidgetBlueprint) -> Unit)?
 ) {
-    val completedCount = tasks.count { it.isCompleted }
-    val isWide = blueprint.size == WidgetSize.SIZE_4X2
-    val maxItems = if (isWide) 4 else 2
+    // Max 3 items on 4x2, max 2 items on 2x2 to prevent vertical clipping
+    val maxRows = if (isWide) 3 else 2
+    val visibleItems = blueprint.items.take(maxRows)
+    val overflowCount = maxOf(0, blueprint.items.size - maxRows)
+    val doneCount = blueprint.checkedStates.count { it }
+    val progress = if (blueprint.items.isNotEmpty()) doneCount.toFloat() / blueprint.items.size.toFloat() else 0f
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        // Top Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(primaryColor)
+                        .background(accentColor)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = blueprint.title.ifBlank { "Daily Priorities" },
-                    fontSize = 15.sp,
+                    text = blueprint.title,
                     fontWeight = FontWeight.Bold,
-                    color = contentColor
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(primaryColor.copy(alpha = 0.15f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            Surface(
+                shape = CircleShape,
+                color = accentContainer
             ) {
                 Text(
-                    text = "$completedCount/${tasks.size} Done",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = primaryColor
+                    text = "$doneCount/${blueprint.items.size} Done",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    color = onAccentContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            tasks.take(maxItems).forEach { task ->
-                val rowBg = if (task.isCompleted) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.10f)
-                val taskTextColor by animateColorAsState(
-                    targetValue = if (task.isCompleted) contentColor.copy(alpha = 0.5f) else contentColor,
-                    label = "task_text_color"
-                )
-
+        // Checklist Rows
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            visibleItems.forEachIndexed { idx, itemText ->
+                val checked = blueprint.checkedStates.getOrElse(idx) { false }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(rowBg)
-                        .clickable { onToggleTask(task.id) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .clickable {
+                            val newStates = blueprint.checkedStates.toMutableList()
+                            while (newStates.size < blueprint.items.size) newStates.add(false)
+                            newStates[idx] = !newStates[idx]
+                            val newDone = newStates.count { it }
+                            onUpdate?.invoke(
+                                blueprint.copy(
+                                    checkedStates = newStates,
+                                    primaryMetric = "$newDone/${blueprint.items.size} Done",
+                                    progress = if (blueprint.items.isNotEmpty()) newDone.toFloat() / blueprint.items.size.toFloat() else 0f
+                                )
+                            )
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(
-                        checked = task.isCompleted,
-                        onCheckedChange = { onToggleTask(task.id) },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = primaryColor,
-                            uncheckedColor = contentColor.copy(alpha = 0.6f)
-                        ),
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .border(
+                                1.5.dp,
+                                if (checked) accentColor else MaterialTheme.colorScheme.outline,
+                                RoundedCornerShape(4.dp)
+                            )
+                            .background(if (checked) accentColor else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (checked) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = task.title,
-                        fontSize = 12.sp,
-                        fontWeight = if (task.isCompleted) FontWeight.Normal else FontWeight.Medium,
-                        color = taskTextColor,
-                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                        text = itemText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Progress Bar & Overflow Indicator
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = accentColor,
+                trackColor = accentContainer,
+                strokeCap = StrokeCap.Round
+            )
+            if (overflowCount > 0) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = "+$overflowCount more",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                     )
                 }
             }
@@ -251,23 +352,50 @@ private fun TasksWidgetContent(
     }
 }
 
+// -----------------------------------------------------------------------------
+// 2. TIMER CONTENT (Interactive Countdown Ticker with Start/Pause/Reset)
+// -----------------------------------------------------------------------------
 @Composable
-private fun FocusTimerWidgetContent(
+private fun TimerContent(
     blueprint: WidgetBlueprint,
-    timerState: FocusTimerState,
-    primaryColor: Color,
-    contentColor: Color,
-    onToggleTimer: () -> Unit,
-    onResetTimer: () -> Unit
+    accentColor: Color,
+    accentContainer: Color,
+    onAccentContainer: Color,
+    onUpdate: ((WidgetBlueprint) -> Unit)?
 ) {
-    val mins = timerState.remainingSeconds / 60
-    val secs = timerState.remainingSeconds % 60
-    val timeFormatted = String.format("%02d:%02d", mins, secs)
+    var isRunning by remember(blueprint.id) { mutableStateOf(blueprint.timerRunning) }
+    var secondsLeft by remember(blueprint.id) { mutableIntStateOf(blueprint.timerRemaining) }
+
+    LaunchedEffect(isRunning, secondsLeft) {
+        if (isRunning && secondsLeft > 0) {
+            delay(1000L)
+            secondsLeft -= 1
+            val min = secondsLeft / 60
+            val sec = secondsLeft % 60
+            val metric = "%02d:%02d".format(min, sec)
+            val totalSec = blueprint.timerSeconds ?: 1500
+            val prog = secondsLeft.toFloat() / maxOf(1, totalSec).toFloat()
+            onUpdate?.invoke(
+                blueprint.copy(
+                    timerRemaining = secondsLeft,
+                    timerRunning = true,
+                    primaryMetric = metric,
+                    progress = prog
+                )
+            )
+        } else if (secondsLeft == 0 && isRunning) {
+            isRunning = false
+            onUpdate?.invoke(blueprint.copy(timerRunning = false, progress = 0f))
+        }
+    }
+
+    val totalSec = blueprint.timerSeconds ?: 1500
+    val progress = secondsLeft.toFloat() / maxOf(1, totalSec).toFloat()
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -275,226 +403,463 @@ private fun FocusTimerWidgetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = blueprint.title.ifBlank { "Focus Session" },
-                fontSize = 13.sp,
+                text = blueprint.title,
                 fontWeight = FontWeight.Bold,
-                color = contentColor
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        if (timerState.isRunning) Color(0xFF10B981).copy(alpha = 0.2f)
-                        else Color.White.copy(alpha = 0.12f)
-                    )
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
+            Surface(shape = CircleShape, color = accentContainer) {
                 Text(
-                    text = if (timerState.isRunning) "ACTIVE" else "IDLE",
-                    fontSize = 9.sp,
+                    text = if (isRunning) "RUNNING" else "PAUSED",
                     fontWeight = FontWeight.Bold,
-                    color = if (timerState.isRunning) Color(0xFF34D399) else contentColor.copy(alpha = 0.7f)
+                    fontSize = 10.sp,
+                    color = onAccentContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }
 
-        Text(
-            text = timeFormatted,
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold,
-            color = primaryColor
-        )
+        // Focal Timer Clock
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val min = secondsLeft / 60
+            val sec = secondsLeft % 60
+            val displayClock = "%02d:%02d".format(min, sec)
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onToggleTimer,
+            Text(
+                text = displayClock,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accentColor,
+                letterSpacing = (-1).sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { progress },
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(primaryColor)
+                    .fillMaxWidth(0.85f)
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = accentColor,
+                trackColor = accentContainer,
+                strokeCap = StrokeCap.Round
+            )
+        }
+
+        // Action Buttons: Play/Pause and Reset
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                shape = CircleShape,
+                color = accentColor,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clickable {
+                        isRunning = !isRunning
+                        onUpdate?.invoke(blueprint.copy(timerRunning = isRunning))
+                    }
             ) {
-                Icon(
-                    imageVector = if (timerState.isRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
-                    contentDescription = "Toggle Timer",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
-            IconButton(
-                onClick = onResetTimer,
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.15f))
+                    .size(38.dp)
+                    .clickable {
+                        isRunning = false
+                        secondsLeft = blueprint.timerSeconds ?: 1500
+                        val min = secondsLeft / 60
+                        val sec = secondsLeft % 60
+                        onUpdate?.invoke(
+                            blueprint.copy(
+                                timerRemaining = secondsLeft,
+                                timerRunning = false,
+                                primaryMetric = "%02d:%02d".format(min, sec),
+                                progress = 1f
+                            )
+                        )
+                    }
             ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "Reset Timer",
-                    tint = contentColor,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Reset",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
 }
 
+// -----------------------------------------------------------------------------
+// 3. COUNTER CONTENT (Interactive + / − buttons and Goal Progress)
+// -----------------------------------------------------------------------------
 @Composable
-private fun DeviceDashboardWidgetContent(
+private fun CounterContent(
     blueprint: WidgetBlueprint,
-    dashboardState: DeviceDashboardState,
-    primaryColor: Color,
-    contentColor: Color,
-    onRefreshDashboard: () -> Unit
+    accentColor: Color,
+    accentContainer: Color,
+    onAccentContainer: Color,
+    onUpdate: ((WidgetBlueprint) -> Unit)?
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
+    val count = blueprint.counterValue
+    val target = maxOf(1, blueprint.counterTarget)
+    val progress = (count.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+    val pct = (progress * 100).toInt()
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = blueprint.title.ifBlank { "Galaxy Tab S10 FE" },
-                    fontSize = 15.sp,
+                    text = blueprint.title,
                     fontWeight = FontWeight.Bold,
-                    color = contentColor
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${dashboardState.greeting} • ${dashboardState.formattedDate}",
+                    text = blueprint.subtitle.ifBlank { "Daily Goal" },
                     fontSize = 11.sp,
-                    color = contentColor.copy(alpha = 0.7f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Surface(shape = CircleShape, color = accentContainer) {
+                Text(
+                    text = "$pct%",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    color = onAccentContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
+        }
 
-            IconButton(
-                onClick = onRefreshDashboard,
+        // Primary Metric
+        Column {
+            Text(
+                text = "$count / $target ${blueprint.counterUnit}",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accentColor
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { progress },
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = accentColor,
+                trackColor = accentContainer,
+                strokeCap = StrokeCap.Round
+            )
+        }
+
+        // Interactive + and − buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clickable {
+                        val newCount = maxOf(0, count - 1)
+                        val newProg = (newCount.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+                        onUpdate?.invoke(
+                            blueprint.copy(
+                                counterValue = newCount,
+                                progress = newProg,
+                                primaryMetric = "$newCount / $target ${blueprint.counterUnit}"
+                            )
+                        )
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("−", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = accentColor,
+                modifier = Modifier
+                    .weight(1.5f)
+                    .height(34.dp)
+                    .clickable {
+                        val newCount = count + 1
+                        val newProg = (newCount.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+                        onUpdate?.invoke(
+                            blueprint.copy(
+                                counterValue = newCount,
+                                progress = newProg,
+                                primaryMetric = "$newCount / $target ${blueprint.counterUnit}"
+                            )
+                        )
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// 4. DEVICE STATS CONTENT (Real BatteryManager, StatFs, ConnectivityManager)
+// -----------------------------------------------------------------------------
+@Composable
+private fun DeviceStatsContent(
+    blueprint: WidgetBlueprint,
+    isWide: Boolean,
+    accentColor: Color,
+    accentContainer: Color,
+    onAccentContainer: Color,
+    onRefresh: () -> Unit
+) {
+    val context = LocalContext.current
+    var telemetry by remember { mutableStateOf(DeviceTelemetryManager.readRealTelemetry(context)) }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = blueprint.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = blueprint.subtitle.ifBlank { "Real Device Telemetry" },
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = {
+                    telemetry = DeviceTelemetryManager.readRealTelemetry(context)
+                    onRefresh()
+                },
+                modifier = Modifier.size(28.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "Refresh Device Metrics",
-                    tint = primaryColor,
+                    contentDescription = "Refresh",
+                    tint = accentColor,
                     modifier = Modifier.size(16.dp)
                 )
             }
         }
 
+        // Telemetry Grid
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MetricTile(
-                title = "BATTERY",
-                value = "${dashboardState.batteryPercent}%",
-                badge = if (dashboardState.isCharging) "⚡ Charging" else "Optimal",
-                accent = if (dashboardState.batteryPercent > 20) Color(0xFF10B981) else Color(0xFFEF4444),
-                contentColor = contentColor,
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.weight(1f)
-            )
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    Text("BATTERY", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${telemetry.batteryPercent}%", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = accentColor)
+                    Text(telemetry.batteryStatusNote, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
 
-            MetricTile(
-                title = "STORAGE",
-                value = "${dashboardState.storagePercent}%",
-                badge = "Fast UFS",
-                accent = primaryColor,
-                contentColor = contentColor,
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.weight(1f)
-            )
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    Text("STORAGE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${telemetry.storagePercent}%", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(telemetry.storageStatusNote, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
 
-            MetricTile(
-                title = "NETWORK",
-                value = if (dashboardState.wifiConnected) "Wi-Fi 6" else "Offline",
-                badge = "5 GHz",
-                accent = primaryColor,
-                contentColor = contentColor,
-                modifier = Modifier.weight(1f)
-            )
+            if (isWide) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Text("NETWORK", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(telemetry.networkLabel, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                        Text(if (telemetry.wifiConnected) "Connected" else "Offline", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 }
 
+// -----------------------------------------------------------------------------
+// 5. QUOTE CONTENT
+// -----------------------------------------------------------------------------
 @Composable
-private fun MetricTile(
-    title: String,
-    value: String,
-    badge: String,
-    accent: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-    ) {
-        Column {
-            Text(
-                text = title,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                color = contentColor.copy(alpha = 0.5f)
-            )
-            Text(
-                text = value,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = accent
-            )
-            Text(
-                text = badge,
-                fontSize = 9.sp,
-                color = contentColor.copy(alpha = 0.7f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun DailyQuoteWidgetContent(
+private fun QuoteContent(
     blueprint: WidgetBlueprint,
-    primaryColor: Color,
-    contentColor: Color
+    accentColor: Color,
+    accentContainer: Color,
+    onAccentContainer: Color,
+    onRefresh: (() -> Unit)?
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = blueprint.title.ifBlank { "Daily Formula" },
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = primaryColor
-        )
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = blueprint.title.uppercase(),
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                color = accentColor,
+                letterSpacing = 1.sp
+            )
+            if (onRefresh != null) {
+                IconButton(onClick = onRefresh, modifier = Modifier.size(26.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
 
         Text(
-            text = blueprint.customText.ifBlank {
-                "“Simplicity is the ultimate sophistication. Master the craft before seeking complexity.”"
-            },
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Normal,
-            color = contentColor,
-            maxLines = 4,
+            text = "“${blueprint.primaryMetric}”",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 20.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
 
         Text(
-            text = "— Studio Wisdom",
-            fontSize = 10.sp,
+            text = "— ${blueprint.quoteAuthor ?: blueprint.subtitle.ifBlank { "Studio Wisdom" }}",
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = contentColor.copy(alpha = 0.6f),
-            modifier = Modifier.align(Alignment.End)
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.End),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+// -----------------------------------------------------------------------------
+// 6. LIVE METRIC CONTENT (Public JSON API with live refresh)
+// -----------------------------------------------------------------------------
+@Composable
+private fun LiveMetricContent(
+    blueprint: WidgetBlueprint,
+    accentColor: Color,
+    accentContainer: Color,
+    onAccentContainer: Color,
+    onRefresh: (() -> Unit)?
+) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = blueprint.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = blueprint.subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (onRefresh != null) {
+                IconButton(onClick = onRefresh, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh JSON",
+                        tint = accentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+
+        // Big Metric
+        Text(
+            text = blueprint.primaryMetric,
+            fontSize = if (blueprint.primaryMetric.length > 10) 24.sp else 32.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = accentColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (blueprint.apiUrl != null) "Live JSON • ${blueprint.lastUpdated}" else "Updated ${blueprint.lastUpdated}",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Surface(shape = CircleShape, color = accentContainer) {
+                Text(
+                    text = "Slot ${blueprint.slot}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = onAccentContainer,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
     }
 }

@@ -8,4 +8,10 @@
     <string name="widget_dashboard_description">Battery status, system health, and greetings with WorkManager refresh</string>
     <string name="widget_quote_name">Daily Insight &amp; Custom Cards</string>
     <string name="widget_quote_description">AI-crafted quotes, formulas, custom text, and daily motivation cards</string>
+    <string name="widget_slot_1_name">Widget Studio · Slot 1</string>
+    <string name="widget_slot_1_description">Active AI widget assigned to Slot 1</string>
+    <string name="widget_slot_2_name">Widget Studio · Slot 2</string>
+    <string name="widget_slot_2_description">Active AI widget assigned to Slot 2</string>
+    <string name="widget_slot_3_name">Widget Studio · Slot 3</string>
+    <string name="widget_slot_3_description">Active AI widget assigned to Slot 3</string>
 </resources>

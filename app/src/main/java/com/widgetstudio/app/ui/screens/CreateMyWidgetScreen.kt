@@ -1,9 +1,10 @@
 package com.widgetstudio.app.ui.screens
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -17,16 +18,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,6 +38,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
@@ -48,19 +52,34 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,383 +92,35 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.appwidget.updateAll
 import com.widgetstudio.app.ai.AiWidgetEngine
 import com.widgetstudio.app.data.WidgetStudioDataStore
-import com.widgetstudio.app.model.AccentPalette
 import com.widgetstudio.app.model.DeviceDashboardState
 import com.widgetstudio.app.model.FocusTimerState
 import com.widgetstudio.app.model.TaskItem
+import com.widgetstudio.app.model.WidgetArchetype
 import com.widgetstudio.app.model.WidgetBlueprint
 import com.widgetstudio.app.model.WidgetSize
-import com.widgetstudio.app.model.WidgetStyle
-import com.widgetstudio.app.model.WidgetType
 import com.widgetstudio.app.ui.components.LiveWidgetCard
-import com.widgetstudio.app.ui.theme.ExpressivePeach
-import com.widgetstudio.app.ui.theme.ExpressivePeachBackground
-import com.widgetstudio.app.ui.theme.ExpressivePeachBorder
-import com.widgetstudio.app.ui.theme.ExpressivePeachContainer
-import com.widgetstudio.app.ui.theme.ExpressivePeachHover
-import com.widgetstudio.app.ui.theme.ExpressivePeachLight
-import com.widgetstudio.app.ui.theme.ExpressivePeachSurfaceVariant
+import com.widgetstudio.app.widget.Slot1Widget
+import com.widgetstudio.app.widget.Slot1WidgetReceiver
+import com.widgetstudio.app.widget.Slot2Widget
+import com.widgetstudio.app.widget.Slot2WidgetReceiver
+import com.widgetstudio.app.widget.Slot3Widget
+import com.widgetstudio.app.widget.Slot3WidgetReceiver
 import kotlinx.coroutines.launch
 
-data class CategoryTemplate(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val type: WidgetType,
-    val defaultPrompt: String,
-    val blueprint: WidgetBlueprint
-)
-
-@Composable
-fun CreateMyWidgetScreen(
-    currentBlueprint: WidgetBlueprint,
-    allBlueprints: List<WidgetBlueprint>,
-    tasks: List<TaskItem>,
-    timerState: FocusTimerState,
-    dashboardState: DeviceDashboardState,
-    onBlueprintChange: (WidgetBlueprint) -> Unit,
-    onToggleTask: (String) -> Unit,
-    onToggleTimer: () -> Unit,
-    onResetTimer: () -> Unit,
-    onRefreshDashboard: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    var promptInput by remember { mutableStateOf("") }
-    var isGenerating by remember { mutableStateOf(false) }
-
-    val categories = remember {
-        listOf(
-            CategoryTemplate(
-                title = "Daily Brief",
-                subtitle = "Quotes & Affirmations",
-                icon = Icons.Default.FormatQuote,
-                type = WidgetType.DAILY_QUOTE,
-                defaultPrompt = "A peach quote widget with daily stoic wisdom and morning affirmation",
-                blueprint = WidgetBlueprint(
-                    id = "cat_daily_brief",
-                    type = WidgetType.DAILY_QUOTE,
-                    title = "Daily Insight",
-                    subtitle = "Mindset & Growth",
-                    size = WidgetSize.SIZE_2X2,
-                    style = WidgetStyle.SOLID_MATERIAL_YOU,
-                    accent = AccentPalette.EXPRESSIVE_PEACH,
-                    cornerRadiusDp = 28,
-                    customText = "Simplicity is the ultimate sophistication. Form follows thought."
-                )
-            ),
-            CategoryTemplate(
-                title = "Focus & Flow",
-                subtitle = "Study & Routine Timers",
-                icon = Icons.Default.Timer,
-                type = WidgetType.FOCUS_TIMER,
-                defaultPrompt = "A 25-minute Pomodoro study focus timer in warm coral peach style",
-                blueprint = WidgetBlueprint(
-                    id = "cat_focus",
-                    type = WidgetType.FOCUS_TIMER,
-                    title = "Focus Session",
-                    subtitle = "Deep Work Mode",
-                    size = WidgetSize.SIZE_2X2,
-                    style = WidgetStyle.SOLID_MATERIAL_YOU,
-                    accent = AccentPalette.WARM_CORAL,
-                    cornerRadiusDp = 28,
-                    customText = "25 min focus interval"
-                )
-            ),
-            CategoryTemplate(
-                title = "Tasks & Goals",
-                subtitle = "Interactive Checklist",
-                icon = Icons.Default.CheckCircle,
-                type = WidgetType.TASKS,
-                defaultPrompt = "A 4x2 priority goals widget with 4 daily milestones in apricot cream",
-                blueprint = WidgetBlueprint(
-                    id = "cat_tasks",
-                    type = WidgetType.TASKS,
-                    title = "Daily Priorities",
-                    subtitle = "Today's Checklist",
-                    size = WidgetSize.SIZE_4X2,
-                    style = WidgetStyle.SOLID_MATERIAL_YOU,
-                    accent = AccentPalette.APRICOT_CREAM,
-                    cornerRadiusDp = 28,
-                    customText = "5 goals tracked today"
-                )
-            ),
-            CategoryTemplate(
-                title = "Device Glance",
-                subtitle = "Battery & Live Clock",
-                icon = Icons.Default.BatteryChargingFull,
-                type = WidgetType.DEVICE_DASHBOARD,
-                defaultPrompt = "A 4x2 tablet dashboard showing battery percentage, clock, and storage",
-                blueprint = WidgetBlueprint(
-                    id = "cat_device",
-                    type = WidgetType.DEVICE_DASHBOARD,
-                    title = "Galaxy Tab S10 FE",
-                    subtitle = "Battery & Clock Glance",
-                    size = WidgetSize.SIZE_4X2,
-                    style = WidgetStyle.ONE_UI_FROSTED_GLASS,
-                    accent = AccentPalette.EXPRESSIVE_PEACH,
-                    cornerRadiusDp = 28,
-                    customText = "Battery 88% • All systems optimal"
-                )
-            )
-        )
-    }
-
-    val quickInspirations = listOf(
-        "✨ Marcus Aurelius stoic mindset quote",
-        "⏱️ 30-minute deep study focus timer",
-        "🎯 4 priority goals for today",
-        "🔋 Battery, clock & tablet performance",
-        "🌿 Hydration reminder with water goals"
-    )
-
-    fun submitPrompt(prompt: String) {
-        if (prompt.isBlank()) return
-        keyboardController?.hide()
-        isGenerating = true
-        scope.launch {
-            try {
-                val result = AiWidgetEngine.generateWidget(prompt)
-                onBlueprintChange(result.blueprint)
-                WidgetStudioDataStore.saveSelectedBlueprint(context, result.blueprint)
-                Toast.makeText(context, "✨ Widget created in Expressive Peach!", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Could not generate widget: ${e.message}", Toast.LENGTH_SHORT).show()
-            } finally {
-                isGenerating = false
-            }
-        }
-    }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ExpressivePeachBackground)
-    ) {
-        val isTabletLandscape = maxWidth >= 840.dp
-
-        if (isTabletLandscape) {
-            // Tablet 2-Pane Responsive Expressive Layout (Galaxy Tab S10 FE)
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                // Left Pane: Discovery, Categories & Prompt Bar (50%)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        HeaderBranding()
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Expressive Scalloped Hero Centerpiece
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ScallopedArchetypeHero(blueprint = currentBlueprint)
-                        }
-
-                        Spacer(modifier = Modifier.height(18.dp))
-
-                        Text(
-                            text = "Make these your own",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        CategoryCardsGrid(
-                            categories = categories,
-                            selectedBlueprint = currentBlueprint,
-                            onSelect = { template ->
-                                onBlueprintChange(template.blueprint)
-                                scope.launch {
-                                    WidgetStudioDataStore.saveSelectedBlueprint(context, template.blueprint)
-                                }
-                            }
-                        )
-
-                        Spacer(modifier = Modifier.height(24.dp))
-
-                        Text(
-                            text = "Inspirations",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        InspirationChipsRow(
-                            chips = quickInspirations,
-                            onChipClick = { chipPrompt ->
-                                promptInput = chipPrompt
-                                submitPrompt(chipPrompt)
-                            }
-                        )
-                    }
-
-                    // Bottom Pill Prompt Dock
-                    Column(modifier = Modifier.padding(top = 16.dp)) {
-                        PillPromptDock(
-                            prompt = promptInput,
-                            isGenerating = isGenerating,
-                            onPromptChange = { promptInput = it },
-                            onSubmit = { submitPrompt(promptInput) }
-                        )
-                    }
-                }
-
-                // Right Pane: "How's this?" Stage + Action Controls (50%)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    HowsThisStage(
-                        blueprint = currentBlueprint,
-                        tasks = tasks,
-                        timerState = timerState,
-                        dashboardState = dashboardState,
-                        isGenerating = isGenerating,
-                        onToggleTask = onToggleTask,
-                        onToggleTimer = onToggleTimer,
-                        onResetTimer = onResetTimer,
-                        onRefreshDashboard = onRefreshDashboard,
-                        onUpdateBlueprint = { updated ->
-                            onBlueprintChange(updated)
-                            scope.launch {
-                                WidgetStudioDataStore.saveSelectedBlueprint(context, updated)
-                            }
-                        },
-                        onPinToLauncher = { pinWidgetToHomeScreen(context, currentBlueprint) }
-                    )
-                }
-            }
-        } else {
-            // Phone & Portrait Tablet Layout: Smooth unified vertical stream
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                HeaderBranding()
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Expressive Scalloped Hero Centerpiece
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ScallopedArchetypeHero(blueprint = currentBlueprint)
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Curated Category Carousel
-                Text(
-                    text = "Make these your own",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp)
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                CategoryCardsRow(
-                    categories = categories,
-                    selectedBlueprint = currentBlueprint,
-                    onSelect = { template ->
-                        onBlueprintChange(template.blueprint)
-                        scope.launch {
-                            WidgetStudioDataStore.saveSelectedBlueprint(context, template.blueprint)
-                        }
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // "How's this?" Live Interactive Stage
-                HowsThisStage(
-                    blueprint = currentBlueprint,
-                    tasks = tasks,
-                    timerState = timerState,
-                    dashboardState = dashboardState,
-                    isGenerating = isGenerating,
-                    onToggleTask = onToggleTask,
-                    onToggleTimer = onToggleTimer,
-                    onResetTimer = onResetTimer,
-                    onRefreshDashboard = onRefreshDashboard,
-                    onUpdateBlueprint = { updated ->
-                        onBlueprintChange(updated)
-                        scope.launch {
-                            WidgetStudioDataStore.saveSelectedBlueprint(context, updated)
-                        }
-                    },
-                    onPinToLauncher = { pinWidgetToHomeScreen(context, currentBlueprint) }
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Quick Inspiration Chips
-                InspirationChipsRow(
-                    chips = quickInspirations,
-                    onChipClick = { chipPrompt ->
-                        promptInput = chipPrompt
-                        submitPrompt(chipPrompt)
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Bottom Pill Prompt Dock
-                PillPromptDock(
-                    prompt = promptInput,
-                    isGenerating = isGenerating,
-                    onPromptChange = { promptInput = it },
-                    onSubmit = { submitPrompt(promptInput) }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
+// Material 3 Organic Scalloped Shape
 private val ScallopedFlowerShape = GenericShape { size, _ ->
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -467,145 +138,595 @@ private val ScallopedFlowerShape = GenericShape { size, _ ->
     close()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HeaderBranding(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Expressive Star Badge in Warm Peach
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(ExpressivePeachLight),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = ExpressivePeach,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = "Create your own custom widget",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            letterSpacing = (-0.5).sp,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Choose an archetype, or describe your own",
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun ScallopedArchetypeHero(
-    blueprint: WidgetBlueprint,
+fun CreateMyWidgetScreen(
+    currentBlueprint: WidgetBlueprint,
+    allBlueprints: List<WidgetBlueprint>,
+    tasks: List<TaskItem>,
+    timerState: FocusTimerState,
+    dashboardState: DeviceDashboardState,
+    onBlueprintChange: (WidgetBlueprint) -> Unit,
+    onToggleTask: (String) -> Unit,
+    onToggleTimer: () -> Unit,
+    onResetTimer: () -> Unit,
+    onRefreshDashboard: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .size(136.dp)
-            .shadow(elevation = 10.dp, shape = ScallopedFlowerShape, spotColor = ExpressivePeach.copy(alpha = 0.35f))
-            .clip(ScallopedFlowerShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(ExpressivePeachLight, ExpressivePeachContainer)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val savedApiKey by WidgetStudioDataStore.getGeminiApiKey(context).collectAsState(initial = "")
+    var showSettingsSheet by remember { mutableStateOf(false) }
+
+    val activeSlot by WidgetStudioDataStore.getActiveSlot(context).collectAsState(initial = 1)
+    val slotBlueprint by WidgetStudioDataStore.getSlotBlueprint(context, activeSlot).collectAsState(initial = currentBlueprint)
+
+    var promptInput by remember { mutableStateOf("") }
+    var isGenerating by remember { mutableStateOf(false) }
+
+    // Synchronize local active blueprint with slot blueprint
+    val activeBp = slotBlueprint
+
+    val archetypes = remember {
+        listOf(
+            WidgetArchetype.CHECKLIST,
+            WidgetArchetype.TIMER,
+            WidgetArchetype.QUOTE,
+            WidgetArchetype.DEVICE_STATS,
+            WidgetArchetype.COUNTER,
+            WidgetArchetype.LIVE_METRIC
+        )
+    }
+
+    val suggestionChips = listOf(
+        "🌤️ Noida Weather" to "Live weather temperature in Greater Noida India using Open-Meteo public API with frosted glass style",
+        "📜 Stoic Quote" to "Marcus Aurelius stoic mindset quote with warm editorial quote layout",
+        "⏱️ 30m Focus" to "30-minute deep study Pomodoro focus timer with tertiary accent",
+        "✅ 4 Study Goals" to "4 priority study goals checklist for today: Physics PYQs, Organic Revision, Calculus Drill, Mock Test",
+        "₿ Bitcoin Price" to "Live Bitcoin price in USD using CoinGecko simple price public API",
+        "💧 Water Tracker" to "Daily water hydration counter targeting 8 glasses with interactive plus and minus"
+    )
+
+    fun submitPrompt(prompt: String, isVariation: Boolean = false) {
+        if (prompt.isBlank()) {
+            scope.launch { snackbarHostState.showSnackbar("Please describe your widget first.") }
+            return
+        }
+        keyboardController?.hide()
+        isGenerating = true
+
+        scope.launch {
+            try {
+                val result = AiWidgetEngine.generateWidget(
+                    prompt = prompt,
+                    apiKey = savedApiKey,
+                    isVariation = isVariation,
+                    slot = activeSlot
                 )
-            ),
-        contentAlignment = Alignment.Center
+                val generatedBp = result.blueprint.copy(slot = activeSlot)
+                WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, generatedBp)
+                onBlueprintChange(generatedBp)
+                snackbarHostState.showSnackbar("✨ Gemini 2.5 Flash designed your widget for Slot $activeSlot!")
+            } catch (e: Exception) {
+                val msg = e.localizedMessage ?: "Generation failed. Check your API key in Settings."
+                snackbarHostState.showSnackbar(msg)
+                if (savedApiKey.isBlank()) {
+                    showSettingsSheet = true
+                }
+            } finally {
+                isGenerating = false
+            }
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isTabletLandscape = maxWidth >= 840.dp
+
+            if (isTabletLandscape) {
+                // Galaxy Tab S10 FE 2-Pane Layout (50% Discovery / 50% Live Stage)
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                ) {
+                    // LEFT PANE: Scalloped Hero, 3-Slot Selector, Archetypes & Prompt Dock
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            // Top Bar: Header & Settings Button
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = "Create your own custom widget",
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Gemini 2.5 Flash • Tablet Studio",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = { showSettingsSheet = true },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = "Gemini Settings",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // 3-Slot Pill Selector (Slot 1, Slot 2, Slot 3)
+                            SlotPillSelector(
+                                activeSlot = activeSlot,
+                                onSelectSlot = { slotNum ->
+                                    scope.launch {
+                                        WidgetStudioDataStore.setActiveSlot(context, slotNum)
+                                    }
+                                }
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Scalloped Hero Badge
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ScallopedActiveBadge(blueprint = activeBp)
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Archetype Selector Cards ("Make these your own")
+                            Text(
+                                text = "Make these your own",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            ArchetypeCardsGrid(
+                                archetypes = archetypes,
+                                selectedArchetype = activeBp.archetype,
+                                onSelect = { arch ->
+                                    val starter = WidgetStudioDataStore.STARTER_TEMPLATES.find { it.archetype == arch }
+                                        ?: WidgetStudioDataStore.DEFAULT_SLOT_1
+                                    val updated = starter.copy(slot = activeSlot)
+                                    scope.launch {
+                                        WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, updated)
+                                    }
+                                    onBlueprintChange(updated)
+                                }
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Prompt Suggestions with Horizontal Content Padding (20.dp) so edge never clips
+                            Text(
+                                text = "Try a live prompt",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(suggestionChips) { (chipLabel, chipPrompt) ->
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                        modifier = Modifier.clickable {
+                                            promptInput = chipPrompt
+                                            submitPrompt(chipPrompt)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = chipLabel,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Bottom Pill Prompt Dock
+                        Column(modifier = Modifier.padding(top = 16.dp)) {
+                            PillPromptDock(
+                                prompt = promptInput,
+                                isGenerating = isGenerating,
+                                onPromptChange = { promptInput = it },
+                                onSubmit = { submitPrompt(promptInput) }
+                            )
+                        }
+                    }
+
+                    // RIGHT PANE: "How's this?" Interactive Review Stage + Customizer + Pin Button
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        ReviewStageCard(
+                            blueprint = activeBp,
+                            tasks = tasks,
+                            timerState = timerState,
+                            dashboardState = dashboardState,
+                            isGenerating = isGenerating,
+                            onUpdateBlueprint = { updated ->
+                                scope.launch {
+                                    WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, updated)
+                                }
+                                onBlueprintChange(updated)
+                            },
+                            onTryAnother = {
+                                submitPrompt(activeBp.lastPrompt.ifBlank { "A creative widget" }, isVariation = true)
+                            },
+                            onPinToLauncher = {
+                                pinWidgetToHomeScreen(context, activeSlot)
+                            },
+                            onRefreshLiveMetric = {
+                                if (activeBp.apiUrl != null) {
+                                    scope.launch {
+                                        val freshVal = AiWidgetEngine.fetchLiveApiMetric(activeBp.apiUrl, activeBp.apiJsonPath, activeBp.apiUnit)
+                                        if (freshVal != null) {
+                                            val updated = activeBp.copy(primaryMetric = freshVal, lastUpdated = "Just now")
+                                            WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, updated)
+                                            onBlueprintChange(updated)
+                                            snackbarHostState.showSnackbar("Refreshed live API data: $freshVal")
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            } else {
+                // Phone & Compact Portrait Stream
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Header Bar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Create your own custom widget",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Pick an archetype or describe anything",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = { showSettingsSheet = true },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // 3-Slot Selector
+                    SlotPillSelector(
+                        activeSlot = activeSlot,
+                        onSelectSlot = { slotNum ->
+                            scope.launch { WidgetStudioDataStore.setActiveSlot(context, slotNum) }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    ScallopedActiveBadge(blueprint = activeBp)
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Suggestion Chips with 20.dp horizontal padding
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(suggestionChips) { (chipLabel, chipPrompt) ->
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                modifier = Modifier.clickable {
+                                    promptInput = chipPrompt
+                                    submitPrompt(chipPrompt)
+                                }
+                            ) {
+                                Text(
+                                    text = chipLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Prompt Dock
+                    PillPromptDock(
+                        prompt = promptInput,
+                        isGenerating = isGenerating,
+                        onPromptChange = { promptInput = it },
+                        onSubmit = { submitPrompt(promptInput) }
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    ReviewStageCard(
+                        blueprint = activeBp,
+                        tasks = tasks,
+                        timerState = timerState,
+                        dashboardState = dashboardState,
+                        isGenerating = isGenerating,
+                        onUpdateBlueprint = { updated ->
+                            scope.launch { WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, updated) }
+                            onBlueprintChange(updated)
+                        },
+                        onTryAnother = {
+                            submitPrompt(activeBp.lastPrompt.ifBlank { "A creative widget" }, isVariation = true)
+                        },
+                        onPinToLauncher = { pinWidgetToHomeScreen(context, activeSlot) },
+                        onRefreshLiveMetric = {
+                            if (activeBp.apiUrl != null) {
+                                scope.launch {
+                                    val freshVal = AiWidgetEngine.fetchLiveApiMetric(activeBp.apiUrl, activeBp.apiJsonPath, activeBp.apiUnit)
+                                    if (freshVal != null) {
+                                        val updated = activeBp.copy(primaryMetric = freshVal, lastUpdated = "Just now")
+                                        WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, updated)
+                                        onBlueprintChange(updated)
+                                        snackbarHostState.showSnackbar("Refreshed live API data: $freshVal")
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        // Material 3 Floating Snackbar
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 80.dp)
+        )
+
+        // Material 3 Settings ModalBottomSheet for Gemini API Key
+        if (showSettingsSheet) {
+            GeminiSettingsBottomSheet(
+                currentKey = savedApiKey,
+                onDismiss = { showSettingsSheet = false },
+                onSaveKey = { newKey ->
+                    scope.launch {
+                        WidgetStudioDataStore.saveGeminiApiKey(context, newKey)
+                        showSettingsSheet = false
+                        snackbarHostState.showSnackbar("Saved Gemini API Key securely.")
+                    }
+                }
+            )
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// 3-SLOT SELECTOR (Slot 1, Slot 2, Slot 3)
+// -----------------------------------------------------------------------------
+@Composable
+private fun SlotPillSelector(
+    activeSlot: Int,
+    onSelectSlot: (Int) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(14.dp)
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                imageVector = when (blueprint.type) {
-                    WidgetType.DAILY_QUOTE -> Icons.Default.FormatQuote
-                    WidgetType.FOCUS_TIMER -> Icons.Default.Timer
-                    WidgetType.TASKS -> Icons.Default.CheckCircle
-                    WidgetType.DEVICE_DASHBOARD -> Icons.Default.BatteryChargingFull
-                },
-                contentDescription = null,
-                tint = ExpressivePeach,
-                modifier = Modifier.size(34.dp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = blueprint.title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
-            Text(
-                text = blueprint.size.cellsText,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = ExpressivePeach
-            )
+            listOf(1, 2, 3).forEach { slotNum ->
+                val isSelected = slotNum == activeSlot
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onSelectSlot(slotNum) }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Slot $slotNum",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
+// -----------------------------------------------------------------------------
+// SCALLOPED ACTIVE BADGE (High-Contrast Material 3 Expressive Container)
+// -----------------------------------------------------------------------------
 @Composable
-private fun CategoryCardsRow(
-    categories: List<CategoryTemplate>,
-    selectedBlueprint: WidgetBlueprint,
-    onSelect: (CategoryTemplate) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+private fun ScallopedActiveBadge(blueprint: WidgetBlueprint) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        categories.forEach { cat ->
-            CategoryCardItem(
-                category = cat,
-                isSelected = selectedBlueprint.type == cat.type,
-                onClick = { onSelect(cat) }
-            )
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(ScallopedFlowerShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = blueprint.archetype.iconSymbol,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = blueprint.size.cellsText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = blueprint.title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = blueprint.subtitle.ifBlank { blueprint.archetype.displayName },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Slot ${blueprint.slot} · ${blueprint.size.cellsText} · ${blueprint.surfaceStyle}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
 
+// -----------------------------------------------------------------------------
+// ARCHETYPE CARDS GRID ("Make these your own" with onPrimaryContainer contrast)
+// -----------------------------------------------------------------------------
 @Composable
-private fun CategoryCardsGrid(
-    categories: List<CategoryTemplate>,
-    selectedBlueprint: WidgetBlueprint,
-    onSelect: (CategoryTemplate) -> Unit
+private fun ArchetypeCardsGrid(
+    archetypes: List<WidgetArchetype>,
+    selectedArchetype: WidgetArchetype,
+    onSelect: (WidgetArchetype) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (i in categories.indices step 2) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (i in archetypes.indices step 2) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CategoryCardItem(
-                    category = categories[i],
-                    isSelected = selectedBlueprint.type == categories[i].type,
-                    onClick = { onSelect(categories[i]) },
+                ArchetypeCardItem(
+                    archetype = archetypes[i],
+                    isSelected = selectedArchetype == archetypes[i],
+                    onClick = { onSelect(archetypes[i]) },
                     modifier = Modifier.weight(1f)
                 )
-                if (i + 1 < categories.size) {
-                    CategoryCardItem(
-                        category = categories[i + 1],
-                        isSelected = selectedBlueprint.type == categories[i + 1].type,
-                        onClick = { onSelect(categories[i + 1]) },
+                if (i + 1 < archetypes.size) {
+                    ArchetypeCardItem(
+                        archetype = archetypes[i + 1],
+                        isSelected = selectedArchetype == archetypes[i + 1],
+                        onClick = { onSelect(archetypes[i + 1]) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -615,341 +736,64 @@ private fun CategoryCardsGrid(
 }
 
 @Composable
-private fun CategoryCardItem(
-    category: CategoryTemplate,
+private fun ArchetypeCardItem(
+    archetype: WidgetArchetype,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    // Bouncy spring animation on press
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else if (isSelected) 1.02f else 1.0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "card_scale"
-    )
-
     Surface(
-        shape = RoundedCornerShape(26.dp),
-        color = if (isSelected) ExpressivePeachContainer else ExpressivePeachSurfaceVariant,
-        border = androidx.compose.foundation.BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) ExpressivePeach else ExpressivePeachBorder.copy(alpha = 0.5f)
+        shape = RoundedCornerShape(20.dp),
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(
+            1.5.dp,
+            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         ),
-        modifier = modifier
-            .scale(scale)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
+        modifier = modifier.clickable { onClick() }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon Badge in Warm Peach
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .background(if (isSelected) ExpressivePeach else ExpressivePeachLight),
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = category.icon,
-                    contentDescription = null,
-                    tint = if (isSelected) Color.White else ExpressivePeach,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column {
                 Text(
-                    text = category.title,
+                    text = archetype.iconSymbol,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column {
                 Text(
-                    text = category.subtitle,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HowsThisStage(
-    blueprint: WidgetBlueprint,
-    tasks: List<TaskItem>,
-    timerState: FocusTimerState,
-    dashboardState: DeviceDashboardState,
-    isGenerating: Boolean,
-    onToggleTask: (String) -> Unit,
-    onToggleTimer: () -> Unit,
-    onResetTimer: () -> Unit,
-    onRefreshDashboard: () -> Unit,
-    onUpdateBlueprint: (WidgetBlueprint) -> Unit,
-    onPinToLauncher: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(32.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.5.dp,
-            ExpressivePeachBorder.copy(alpha = 0.6f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(elevation = 12.dp, shape = RoundedCornerShape(32.dp), spotColor = ExpressivePeach.copy(alpha = 0.2f))
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // "How's this?" Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(ExpressivePeach)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "How's this?",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Add your widget now, or keep making changes",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Widget Type Pill
-                Surface(
-                    shape = CircleShape,
-                    color = ExpressivePeachLight
-                ) {
-                    Text(
-                        text = "${blueprint.size.cellsText} • ${blueprint.type.displayName}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ExpressivePeach,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Animated Widget Preview Container
-            AnimatedContent(
-                targetState = blueprint,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(300)) + slideInVertically(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)))
-                        .togetherWith(fadeOut(animationSpec = tween(200)))
-                },
-                label = "preview_transition"
-            ) { targetBlueprint ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isGenerating) {
-                        PulsingGenerationAnimation()
-                    } else {
-                        LiveWidgetCard(
-                            blueprint = targetBlueprint,
-                            tasks = tasks,
-                            timerState = timerState,
-                            dashboardState = dashboardState,
-                            onToggleTask = onToggleTask,
-                            onToggleTimer = onToggleTimer,
-                            onResetTimer = onResetTimer,
-                            onRefreshDashboard = onRefreshDashboard,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Expressive Refine Chips (Quick 1-tap toggles: Size, Style, Palette)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Size Toggle Pill
-                ExpressivePillToggle(
-                    label = if (blueprint.size == WidgetSize.SIZE_2X2) "2x2 Compact" else "4x2 Wide",
-                    isActive = blueprint.size == WidgetSize.SIZE_4X2,
-                    onClick = {
-                        val nextSize = if (blueprint.size == WidgetSize.SIZE_2X2) WidgetSize.SIZE_4X2 else WidgetSize.SIZE_2X2
-                        onUpdateBlueprint(blueprint.copy(size = nextSize))
-                    }
-                )
-
-                // Style Toggle Pill
-                ExpressivePillToggle(
-                    label = if (blueprint.style == WidgetStyle.SOLID_MATERIAL_YOU) "Peach Solid" else "Frosted Glass",
-                    isActive = blueprint.style == WidgetStyle.SOLID_MATERIAL_YOU,
-                    onClick = {
-                        val nextStyle = if (blueprint.style == WidgetStyle.SOLID_MATERIAL_YOU) {
-                            WidgetStyle.ONE_UI_FROSTED_GLASS
-                        } else {
-                            WidgetStyle.SOLID_MATERIAL_YOU
-                        }
-                        onUpdateBlueprint(blueprint.copy(style = nextStyle))
-                    }
-                )
-
-                // Try Another Variation
-                ExpressivePillToggle(
-                    label = "Try Another ↻",
-                    isActive = false,
-                    onClick = {
-                        val accents = listOf(
-                            AccentPalette.EXPRESSIVE_PEACH,
-                            AccentPalette.WARM_CORAL,
-                            AccentPalette.APRICOT_CREAM,
-                            AccentPalette.EMERALD_MINT,
-                            AccentPalette.LAVENDER_DREAM
-                        )
-                        val nextAccent = accents[(accents.indexOf(blueprint.accent) + 1).coerceAtLeast(0) % accents.size]
-                        onUpdateBlueprint(blueprint.copy(accent = nextAccent))
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Primary Big Pill Action Button: "Add to Home Screen"
-            val interactionSource = remember { MutableInteractionSource() }
-            val isPressed by interactionSource.collectIsPressedAsState()
-            val buttonScale by animateFloatAsState(
-                targetValue = if (isPressed) 0.95f else 1.0f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                label = "pin_button_scale"
-            )
-
-            Surface(
-                shape = CircleShape,
-                color = ExpressivePeach,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .scale(buttonScale)
-                    .shadow(elevation = 8.dp, shape = CircleShape, spotColor = ExpressivePeach.copy(alpha = 0.5f))
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onPinToLauncher
-                    )
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Add to Home screen",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExpressivePillToggle(
-    label: String,
-    isActive: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = CircleShape,
-        color = if (isActive) ExpressivePeachContainer else ExpressivePeachLight.copy(alpha = 0.6f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isActive) ExpressivePeach else ExpressivePeachBorder.copy(alpha = 0.5f)
-        ),
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-            color = if (isActive) ExpressivePeach else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-        )
-    }
-}
-
-@Composable
-private fun InspirationChipsRow(
-    chips: List<String>,
-    onChipClick: (String) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        chips.forEach { chipText ->
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, ExpressivePeachBorder.copy(alpha = 0.5f)),
-                modifier = Modifier.clickable { onChipClick(chipText) }
-            ) {
-                Text(
-                    text = chipText,
+                    text = archetype.displayName,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = archetype.shortDesc,
+                    fontSize = 10.sp,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
     }
 }
 
+// -----------------------------------------------------------------------------
+// PILL PROMPT DOCK (Single Clean Material Vector Icon, Never Double Sparkle)
+// -----------------------------------------------------------------------------
 @Composable
 private fun PillPromptDock(
     prompt: String,
@@ -959,36 +803,22 @@ private fun PillPromptDock(
 ) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, ExpressivePeach),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(58.dp)
-            .shadow(elevation = 10.dp, shape = CircleShape, spotColor = ExpressivePeach.copy(alpha = 0.35f))
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 16.dp, end = 6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = ExpressivePeach,
-                modifier = Modifier.size(22.dp)
-            )
-
-            Spacer(modifier = Modifier.width(10.dp))
-
             TextField(
                 value = prompt,
                 onValueChange = onPromptChange,
                 placeholder = {
                     Text(
-                        text = "Describe your widget...",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        text = "Describe your widget for Gemini 2.5 Flash...",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                     )
                 },
                 singleLine = true,
@@ -997,57 +827,291 @@ private fun PillPromptDock(
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent
                 ),
                 modifier = Modifier.weight(1f)
             )
 
-            // Bouncy Circular Send Button in Vibrant Peach
-            val sendInteraction = remember { MutableInteractionSource() }
-            val sendPressed by sendInteraction.collectIsPressedAsState()
-            val sendScale by animateFloatAsState(
-                targetValue = if (sendPressed) 0.88f else 1.0f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                label = "send_button_scale"
-            )
-
-            Box(
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .size(44.dp)
-                    .scale(sendScale)
-                    .clip(CircleShape)
-                    .background(ExpressivePeach)
-                    .clickable(
-                        interactionSource = sendInteraction,
-                        indication = null,
-                        onClick = onSubmit
-                    ),
-                contentAlignment = Alignment.Center
+                    .size(42.dp)
+                    .clickable(enabled = !isGenerating) { onSubmit() }
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Create",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    if (isGenerating) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "Generate",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+// -----------------------------------------------------------------------------
+// "HOW'S THIS?" REVIEW STAGE CARD + STYLE CUSTOMIZER + PIN CTA
+// -----------------------------------------------------------------------------
 @Composable
-private fun PulsingGenerationAnimation() {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_transition")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 1.1f,
+private fun ReviewStageCard(
+    blueprint: WidgetBlueprint,
+    tasks: List<TaskItem>,
+    timerState: FocusTimerState,
+    dashboardState: DeviceDashboardState,
+    isGenerating: Boolean,
+    onUpdateBlueprint: (WidgetBlueprint) -> Unit,
+    onTryAnother: () -> Unit,
+    onPinToLauncher: () -> Unit,
+    onRefreshLiveMetric: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Stage Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "How's this?",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Add your widget now, or customize style & tone",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = "Slot ${blueprint.slot} · ${blueprint.size.cellsText}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Simulated Wallpaper Stage (so frosted glass stands out)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                            )
+                        )
+                    )
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isGenerating) {
+                    PulsingShimmerLoading()
+                } else {
+                    LiveWidgetCard(
+                        blueprint = blueprint,
+                        tasks = tasks,
+                        timerState = timerState,
+                        dashboardState = dashboardState,
+                        onBlueprintUpdate = onUpdateBlueprint,
+                        onRefreshLiveMetric = onRefreshLiveMetric,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Quick Style Customizer Row: Size (2x2/4x2), Surface (Solid/Glass), Tone, Try Another
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Size Toggle
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(modifier = Modifier.padding(3.dp)) {
+                        listOf(WidgetSize.SIZE_2X2 to "2×2", WidgetSize.SIZE_4X2 to "4×2").forEach { (sz, label) ->
+                            val selected = blueprint.size == sz
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier.clickable { onUpdateBlueprint(blueprint.copy(size = sz)) }
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Surface Style Toggle
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(modifier = Modifier.padding(3.dp)) {
+                        listOf("SOLID" to "Solid", "GLASS" to "Glass").forEach { (styleKey, label) ->
+                            val selected = blueprint.surfaceStyle.equals(styleKey, ignoreCase = true)
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier.clickable { onUpdateBlueprint(blueprint.copy(surfaceStyle = styleKey)) }
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Tone Selector Dots
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        "PRIMARY" to MaterialTheme.colorScheme.primary,
+                        "SECONDARY" to MaterialTheme.colorScheme.secondary,
+                        "TERTIARY" to MaterialTheme.colorScheme.tertiary,
+                        "ERROR" to MaterialTheme.colorScheme.error
+                    ).forEach { (toneKey, color) ->
+                        val selected = blueprint.accentTone.equals(toneKey, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    if (selected) 2.dp else 0.dp,
+                                    MaterialTheme.colorScheme.onSurface,
+                                    CircleShape
+                                )
+                                .clickable { onUpdateBlueprint(blueprint.copy(accentTone = toneKey)) }
+                        )
+                    }
+                }
+
+                // Try Another Button
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.clickable { onTryAnother() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Try Another",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Full-Width CTA: Add to Home Screen (Slot X)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clickable { onPinToLauncher() }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Add to Home screen (Slot ${blueprint.slot})",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// SHIMMER LOADING STATE
+// -----------------------------------------------------------------------------
+@Composable
+private fun PulsingShimmerLoading() {
+    val transition = rememberInfiniteTransition(label = "pulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 0.9f,
         animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = FastOutSlowInEasing),
+            animation = tween(700, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "pulse_scale"
+        label = "alpha"
     )
 
     Column(
@@ -1056,25 +1120,194 @@ private fun PulsingGenerationAnimation() {
     ) {
         Box(
             modifier = Modifier
-                .size(60.dp)
-                .scale(scale)
+                .size(54.dp)
+                .scale(alpha)
                 .clip(CircleShape)
-                .background(ExpressivePeachContainer),
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.AutoAwesome,
                 contentDescription = null,
-                tint = ExpressivePeach,
-                modifier = Modifier.size(32.dp)
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp)
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Weaving your widget in Expressive Peach...",
-            fontSize = 13.sp,
+            text = "Gemini 2.5 Flash is designing your widget...",
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = ExpressivePeach
+            color = MaterialTheme.colorScheme.primary
         )
     }
+}
+
+// -----------------------------------------------------------------------------
+// GEMINI SETTINGS MODAL BOTTOM SHEET
+// -----------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GeminiSettingsBottomSheet(
+    currentKey: String,
+    onDismiss: () -> Unit,
+    onSaveKey: (String) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var keyInput by remember { mutableStateOf(currentKey) }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var isValidating by remember { mutableStateOf(false) }
+    var validationFeedback by remember { mutableStateOf<String?>(null) }
+    var isSuccess by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = "Gemini AI Settings",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Model: gemini-2.5-flash with structured JSON responseSchema",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Text(
+                text = "Google AI Studio API Key",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Stored privately in local Android Preferences DataStore. Required for real-time widget generation.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = keyInput,
+                onValueChange = {
+                    keyInput = it
+                    validationFeedback = null
+                },
+                singleLine = true,
+                placeholder = { Text("AIzaSy...") },
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = "Toggle key visibility"
+                        )
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (validationFeedback != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = validationFeedback!!,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Test Key Button
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clickable(enabled = !isValidating && keyInput.isNotBlank()) {
+                            isValidating = true
+                            validationFeedback = null
+                            scope.launch {
+                                val res = AiWidgetEngine.validateApiKey(keyInput)
+                                isValidating = false
+                                if (res.isSuccess) {
+                                    isSuccess = true
+                                    validationFeedback = "✓ Key validated successfully with Gemini 2.5 Flash!"
+                                } else {
+                                    isSuccess = false
+                                    validationFeedback = "✕ Error: ${res.exceptionOrNull()?.message}"
+                                }
+                            }
+                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isValidating) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text("Test Key", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+
+                // Save Key Button
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .height(48.dp)
+                        .clickable { onSaveKey(keyInput) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Save Key", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// LAUNCHER PINNING HELPER
+// -----------------------------------------------------------------------------
+private fun pinWidgetToHomeScreen(context: Context, slotNum: Int) {
+    val appWidgetManager = context.getSystemService(AppWidgetManager::class.java)
+    if (appWidgetManager == null || !appWidgetManager.isRequestPinAppWidgetSupported) {
+        Toast.makeText(context, "Launcher pinning not supported by your launcher.", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    val receiverClass = when (slotNum) {
+        2 -> Slot2WidgetReceiver::class.java
+        3 -> Slot3WidgetReceiver::class.java
+        else -> Slot1WidgetReceiver::class.java
+    }
+
+    val provider = ComponentName(context, receiverClass)
+    appWidgetManager.requestPinAppWidget(provider, null, null)
+    Toast.makeText(context, "Pinned Slot $slotNum to Home screen!", Toast.LENGTH_SHORT).show()
 }

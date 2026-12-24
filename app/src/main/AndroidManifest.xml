@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -19,6 +22,45 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Slot 1 Glance Widget Receiver -->
+        <receiver
+            android:name=".widget.Slot1WidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_slot_1_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slot_1_widget_info" />
+        </receiver>
+
+        <!-- Slot 2 Glance Widget Receiver -->
+        <receiver
+            android:name=".widget.Slot2WidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_slot_2_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slot_2_widget_info" />
+        </receiver>
+
+        <!-- Slot 3 Glance Widget Receiver -->
+        <receiver
+            android:name=".widget.Slot3WidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_slot_3_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slot_3_widget_info" />
+        </receiver>
 
         <!-- 1. Interactive Tasks & Goals Glance Widget Receiver -->
         <receiver

@@ -8,13 +8,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,12 +51,9 @@ import com.widgetstudio.app.model.DeviceDashboardState
 import com.widgetstudio.app.model.FocusTimerState
 import com.widgetstudio.app.model.TaskItem
 import com.widgetstudio.app.model.WidgetBlueprint
+import com.widgetstudio.app.ui.screens.BlueprintXmlViewer
 import com.widgetstudio.app.ui.screens.CreateMyWidgetScreen
 import com.widgetstudio.app.ui.screens.GalleryScreen
-import com.widgetstudio.app.ui.theme.ExpressivePeach
-import com.widgetstudio.app.ui.theme.ExpressivePeachBackground
-import com.widgetstudio.app.ui.theme.ExpressivePeachContainer
-import com.widgetstudio.app.ui.theme.ExpressivePeachLight
 import com.widgetstudio.app.ui.theme.WidgetStudioTheme
 import com.widgetstudio.app.worker.WidgetUpdateWorker
 import kotlinx.coroutines.delay
@@ -78,7 +78,8 @@ class MainActivity : ComponentActivity() {
 
 enum class StudioDestination(val title: String, val icon: ImageVector) {
     CREATE("Create", Icons.Default.AutoAwesome),
-    MY_WIDGETS("My Widgets", Icons.Default.Dashboard)
+    MY_WIDGETS("My Widgets", Icons.Default.Dashboard),
+    ANDROID("Android", Icons.Default.Code)
 }
 
 @Composable
@@ -86,8 +87,17 @@ fun WidgetStudioApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val currentBlueprint by WidgetStudioDataStore.getSelectedBlueprint(context)
-        .collectAsState(initial = WidgetStudioDataStore.DEFAULT_BLUEPRINTS[0])
+    val slot1Blueprint by WidgetStudioDataStore.getSlotBlueprint(context, 1)
+        .collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_1)
+
+    val slot2Blueprint by WidgetStudioDataStore.getSlotBlueprint(context, 2)
+        .collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_2)
+
+    val slot3Blueprint by WidgetStudioDataStore.getSlotBlueprint(context, 3)
+        .collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_3)
+
+    val activeSlotNum by WidgetStudioDataStore.getActiveSlot(context)
+        .collectAsState(initial = 1)
 
     val allBlueprints by WidgetStudioDataStore.getAllBlueprints(context)
         .collectAsState(initial = WidgetStudioDataStore.DEFAULT_BLUEPRINTS)
@@ -102,10 +112,15 @@ fun WidgetStudioApp() {
         .collectAsState(initial = WidgetStudioDataStore.buildCurrentDashboardState())
 
     var activeDestination by remember { mutableStateOf(StudioDestination.CREATE) }
-    var activeBlueprint by remember { mutableStateOf(currentBlueprint) }
 
-    LaunchedEffect(currentBlueprint) {
-        activeBlueprint = currentBlueprint
+    val currentSlotBlueprint = when (activeSlotNum) {
+        2 -> slot2Blueprint
+        3 -> slot3Blueprint
+        else -> slot1Blueprint
+    }
+
+    var activeBlueprint by remember(currentSlotBlueprint) {
+        mutableStateOf(currentSlotBlueprint)
     }
 
     // Local in-app timer ticker
@@ -127,11 +142,11 @@ fun WidgetStudioApp() {
         val isTablet = maxWidth >= 840.dp
 
         if (isTablet) {
-            // Galaxy Tab S10 FE Responsive Navigation Rail
+            // Samsung Galaxy Tab S10 FE Responsive Navigation Rail
             Row(modifier = Modifier.fillMaxSize()) {
                 NavigationRail(
                     modifier = Modifier.fillMaxHeight(),
-                    containerColor = ExpressivePeachLight.copy(alpha = 0.5f),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     header = {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -139,38 +154,47 @@ fun WidgetStudioApp() {
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(46.dp)
                                     .clip(CircleShape)
-                                    .background(ExpressivePeach),
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = "Create My Widget",
-                                    tint = androidx.compose.ui.graphics.Color.White,
-                                    modifier = Modifier.size(22.dp)
+                                    contentDescription = "Widget Studio",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
                     }
                 ) {
                     StudioDestination.entries.forEach { dest ->
+                        val isSelected = activeDestination == dest
                         NavigationRailItem(
-                            selected = activeDestination == dest,
+                            selected = isSelected,
                             onClick = { activeDestination = dest },
                             icon = { Icon(dest.icon, contentDescription = dest.title) },
-                            label = { Text(dest.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                            label = {
+                                Text(
+                                    text = dest.title,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = ExpressivePeach,
-                                selectedTextColor = ExpressivePeach,
-                                indicatorColor = ExpressivePeachContainer
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
                 }
 
                 Surface(
-                    color = ExpressivePeachBackground,
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxSize()
                 ) {
                     when (activeDestination) {
@@ -180,43 +204,88 @@ fun WidgetStudioApp() {
                             tasks = tasks,
                             timerState = timerState,
                             dashboardState = dashboardState,
-                            onBlueprintChange = { activeBlueprint = it },
+                            onBlueprintChange = { newBp ->
+                                activeBlueprint = newBp
+                                scope.launch {
+                                    WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, newBp)
+                                }
+                            },
                             onToggleTask = { scope.launch { WidgetStudioDataStore.toggleTask(context, it) } },
                             onToggleTimer = { scope.launch { WidgetStudioDataStore.toggleTimerRunning(context) } },
                             onResetTimer = { scope.launch { WidgetStudioDataStore.resetTimer(context) } },
                             onRefreshDashboard = { WidgetUpdateWorker.enqueueImmediateSync(context) }
                         )
+
                         StudioDestination.MY_WIDGETS -> GalleryScreen(
-                            blueprints = allBlueprints,
+                            slot1Blueprint = slot1Blueprint,
+                            slot2Blueprint = slot2Blueprint,
+                            slot3Blueprint = slot3Blueprint,
+                            activeSlotNum = activeSlotNum,
                             tasks = tasks,
                             timerState = timerState,
                             dashboardState = dashboardState,
-                            onSelectBlueprint = {
-                                activeBlueprint = it
-                                activeDestination = StudioDestination.CREATE
+                            onEditSlot = { slotNum ->
+                                scope.launch {
+                                    WidgetStudioDataStore.setActiveSlot(context, slotNum)
+                                    activeDestination = StudioDestination.CREATE
+                                }
                             },
-                            onOpenAiStudio = { activeDestination = StudioDestination.CREATE }
+                            onRefreshSlot = { _ ->
+                                WidgetUpdateWorker.enqueueImmediateSync(context)
+                            },
+                            onResetSlot = { slotNum ->
+                                scope.launch {
+                                    WidgetStudioDataStore.resetSlot(context, slotNum)
+                                }
+                            },
+                            onSelectTemplate = { tmpl ->
+                                scope.launch {
+                                    WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, tmpl)
+                                    activeDestination = StudioDestination.CREATE
+                                }
+                            },
+                            onOpenAiStudio = {
+                                activeDestination = StudioDestination.CREATE
+                            }
+                        )
+
+                        StudioDestination.ANDROID -> BlueprintXmlViewer(
+                            blueprint = currentSlotBlueprint,
+                            onResetDefaults = {
+                                scope.launch {
+                                    WidgetStudioDataStore.resetSlot(context, activeSlotNum)
+                                }
+                            }
                         )
                     }
                 }
             }
         } else {
-            // Android Phone & Compact Screen (Expressive Peach Bottom Bar)
+            // Android Phone & Compact Screen (Material 3 Dynamic Surface Bottom Bar)
             Scaffold(
                 bottomBar = {
                     NavigationBar(
-                        containerColor = ExpressivePeachLight.copy(alpha = 0.85f)
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
                         StudioDestination.entries.forEach { dest ->
+                            val isSelected = activeDestination == dest
                             NavigationBarItem(
-                                selected = activeDestination == dest,
+                                selected = isSelected,
                                 onClick = { activeDestination = dest },
                                 icon = { Icon(dest.icon, contentDescription = dest.title) },
-                                label = { Text(dest.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                label = {
+                                    Text(
+                                        text = dest.title,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = ExpressivePeach,
-                                    selectedTextColor = ExpressivePeach,
-                                    indicatorColor = ExpressivePeachContainer
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             )
                         }
@@ -224,7 +293,7 @@ fun WidgetStudioApp() {
                 }
             ) { innerPadding ->
                 Surface(
-                    color = ExpressivePeachBackground,
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
@@ -236,22 +305,58 @@ fun WidgetStudioApp() {
                             tasks = tasks,
                             timerState = timerState,
                             dashboardState = dashboardState,
-                            onBlueprintChange = { activeBlueprint = it },
+                            onBlueprintChange = { newBp ->
+                                activeBlueprint = newBp
+                                scope.launch {
+                                    WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, newBp)
+                                }
+                            },
                             onToggleTask = { scope.launch { WidgetStudioDataStore.toggleTask(context, it) } },
                             onToggleTimer = { scope.launch { WidgetStudioDataStore.toggleTimerRunning(context) } },
                             onResetTimer = { scope.launch { WidgetStudioDataStore.resetTimer(context) } },
                             onRefreshDashboard = { WidgetUpdateWorker.enqueueImmediateSync(context) }
                         )
+
                         StudioDestination.MY_WIDGETS -> GalleryScreen(
-                            blueprints = allBlueprints,
+                            slot1Blueprint = slot1Blueprint,
+                            slot2Blueprint = slot2Blueprint,
+                            slot3Blueprint = slot3Blueprint,
+                            activeSlotNum = activeSlotNum,
                             tasks = tasks,
                             timerState = timerState,
                             dashboardState = dashboardState,
-                            onSelectBlueprint = {
-                                activeBlueprint = it
-                                activeDestination = StudioDestination.CREATE
+                            onEditSlot = { slotNum ->
+                                scope.launch {
+                                    WidgetStudioDataStore.setActiveSlot(context, slotNum)
+                                    activeDestination = StudioDestination.CREATE
+                                }
                             },
-                            onOpenAiStudio = { activeDestination = StudioDestination.CREATE }
+                            onRefreshSlot = { _ ->
+                                WidgetUpdateWorker.enqueueImmediateSync(context)
+                            },
+                            onResetSlot = { slotNum ->
+                                scope.launch {
+                                    WidgetStudioDataStore.resetSlot(context, slotNum)
+                                }
+                            },
+                            onSelectTemplate = { tmpl ->
+                                scope.launch {
+                                    WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, tmpl)
+                                    activeDestination = StudioDestination.CREATE
+                                }
+                            },
+                            onOpenAiStudio = {
+                                activeDestination = StudioDestination.CREATE
+                            }
+                        )
+
+                        StudioDestination.ANDROID -> BlueprintXmlViewer(
+                            blueprint = currentSlotBlueprint,
+                            onResetDefaults = {
+                                scope.launch {
+                                    WidgetStudioDataStore.resetSlot(context, activeSlotNum)
+                                }
+                            }
                         )
                     }
                 }
