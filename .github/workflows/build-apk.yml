@@ -36,27 +36,11 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Verify and Ensure Dual APK Signing (v1 + v2)
+      - name: Verify APK Signature
         run: |
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           echo "Using Android build tools from $BUILD_TOOLS_DIR"
-          
-          # Verify existing signature
-          $BUILD_TOOLS_DIR/apksigner verify --verbose "$APK_PATH" || true
-          
-          # Force sign with debug keystore with both v1 and v2 explicitly enabled
-          echo "Ensuring v1 (JAR) and v2 (APK Scheme) signatures are applied..."
-          $BUILD_TOOLS_DIR/apksigner sign \
-            --ks ~/.android/debug.keystore \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            "$APK_PATH"
-          
-          # Confirm dual verification passes
-          echo "Verifying final signature:"
           $BUILD_TOOLS_DIR/apksigner verify --verbose "$APK_PATH"
 
       - name: Upload Debug APK
