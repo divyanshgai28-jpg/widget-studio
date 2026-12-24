@@ -118,13 +118,7 @@ fun LiveWidgetCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    when (cardBg) {
-                        is Color -> Modifier.background(cardBg)
-                        is Brush -> Modifier.background(cardBg)
-                        else -> Modifier.background(Color(0xFF1E222D))
-                    }
-                )
+                .background(cardBg)
                 .padding(14.dp)
         ) {
             when (blueprint.type) {
