@@ -66,20 +66,20 @@ Type any idea in plain English, and Widget Studio's AI will write whatever you w
 
 ---
 
-## 🎨 Core Features
+### 🎨 Material 3 Expressive Peach Design System
+- **Signature Peach Palette:** High-chroma pastel peach (`#F96A4A`), warm apricot containers (`#FFDBCF`), cream backgrounds (`#FFF8F5`), and warm terracotta typography (`#3E150A`) matching Google's latest Material 3 Expressive direction.
+- **Expressive Shapes & Geometry:** Friendly 28-32dp rounded corners and pill contours that feel soft, welcoming, and tactile.
+- **Bouncy Spring Physics:** Smooth spring physics (`Spring.DampingRatioMediumBouncy`) on card presses, category selections, and transitions.
+- **Floating Prompt Dock:** Bottom floating pill input (*"Describe your widget..."*) with quick suggestion chips (*"✨ Marcus Aurelius quote"*, *"⏱️ 25m Pomodoro"*, *"🎯 4 priority goals"*).
+- **"How's this?" Instant Review:** Live interactive widget card with 1-tap toggles for size (`2x2` vs `4x2`) and styling (`Solid Peach` vs `Frosted Glass`), plus a direct **"Add to Home screen"** pill button.
+- **No Clutter:** Simplified experience with zero unnecessary sliders or developer drawers. Pure, intuitive widget creation.
 
-### 1. In-App Studio UI
-- **Responsive Tablet Experience:** Responsive two-pane layout for Galaxy Tab S10 FE (10.9" / 12.4" 16:10 screens) with a sleek Navigation Rail and persistent live inspector.
-- **Interactive Home Grid Simulator:** Place your widgets onto a simulated Samsung Galaxy Tab home screen with customizable One UI wallpapers, status bar, and app dock.
-- **1-Tap Launcher Pinning:** Pin widgets directly to the real Samsung One UI Home launcher using `AppWidgetManager.requestPinAppWidget`.
-- **Live Blueprint & Android XML Viewer:** Inspect the live structured JSON blueprint and copy generated Android RemoteViews XML for developers.
-
-### 2. Four Real Home Screen Widgets (Jetpack Glance)
-All four widgets are native home screen providers registered with Glance receivers:
-1. **Interactive Tasks & Goals Widget (`2x2` & `4x2`):** Real interactive home screen checkboxes using Glance `ActionCallback` and `PreferencesDataStore`. Tapping a task toggles its checked state immediately without launching the app.
-2. **Pomodoro Focus Timer Widget (`2x2`):** Countdown session display with interactive `Start`/`Pause`, `Reset`, and `+5m` controls right on your home screen.
-3. **Galaxy Tab Device Dashboard Widget (`4x2`):** Live battery percentage, charging indicator, available storage, and a tap-to-refresh action backed by `WorkManager` background workers.
-4. **Daily Insight & Custom Cards Widget (`2x2` & `4x2`):** Displays your AI-written quotes, affirmations, notes, and mantras with customizable typography and One UI frosted glass transparency.
+### Four Real Home Screen Widgets (Jetpack Glance)
+All four widgets are native Android home screen providers registered with Glance receivers:
+1. **Daily Insight & Quotes Widget (`2x2` & `4x2`):** Displays your AI-written quotes, philosophy, affirmations, or formulas with warm peach typography and frosted glass styling.
+2. **Interactive Tasks & Goals Widget (`2x2` & `4x2`):** Real interactive home screen checkboxes using Glance `ActionCallback` and `PreferencesDataStore`. Tapping a task toggles its checked state immediately on your home screen without launching the app.
+3. **Pomodoro Focus Timer Widget (`2x2`):** Countdown session display with interactive `Start`/`Pause`, `Reset`, and `+5m` controls right on your home screen.
+4. **Device Dashboard Widget (`4x2`):** Live battery percentage, charging indicator, date/time greeting, and a tap-to-refresh action backed by `WorkManager` background sync.
 
 ---
 
