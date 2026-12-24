@@ -38,6 +38,7 @@ object WidgetStudioDataStore {
     private val KEY_DASHBOARD_JSON = stringPreferencesKey("dashboard_json")
     private val KEY_SELECTED_BLUEPRINT_JSON = stringPreferencesKey("selected_blueprint_json")
     private val KEY_ALL_BLUEPRINTS_JSON = stringPreferencesKey("all_blueprints_json")
+    private val KEY_GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
 
     val DEFAULT_TASKS = listOf(
         TaskItem("t1", "Review Samsung One UI 7 Widget Guidelines", isCompleted = true, category = "Design"),
@@ -238,6 +239,30 @@ object WidgetStudioDataStore {
             json.decodeFromString<WidgetBlueprint>(jsonString)
         } catch (e: Exception) {
             null
+        }
+    }
+
+    fun getGeminiApiKey(context: Context): Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[KEY_GEMINI_API_KEY] ?: ""
+    }
+
+    suspend fun saveGeminiApiKey(context: Context, key: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_GEMINI_API_KEY] = key.trim()
+        }
+    }
+
+    suspend fun addAndSelectBlueprint(context: Context, blueprint: WidgetBlueprint) {
+        saveSelectedBlueprint(context, blueprint)
+        context.dataStore.edit { prefs ->
+            val raw = prefs[KEY_ALL_BLUEPRINTS_JSON]
+            val currentList: List<WidgetBlueprint> = if (raw.isNullOrBlank()) {
+                DEFAULT_BLUEPRINTS
+            } else {
+                try { json.decodeFromString(raw) } catch (e: Exception) { DEFAULT_BLUEPRINTS }
+            }
+            val updated = listOf(blueprint) + currentList.filter { it.id != blueprint.id }
+            prefs[KEY_ALL_BLUEPRINTS_JSON] = json.encodeToString(updated)
         }
     }
 }

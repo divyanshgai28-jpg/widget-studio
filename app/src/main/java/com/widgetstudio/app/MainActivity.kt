@@ -60,6 +60,7 @@ import com.widgetstudio.app.model.FocusTimerState
 import com.widgetstudio.app.model.TaskItem
 import com.widgetstudio.app.model.WidgetBlueprint
 import com.widgetstudio.app.ui.components.LiveWidgetCard
+import com.widgetstudio.app.ui.screens.AiStudioScreen
 import com.widgetstudio.app.ui.screens.BlueprintXmlViewer
 import com.widgetstudio.app.ui.screens.EditorScreen
 import com.widgetstudio.app.ui.screens.GalleryScreen
@@ -88,9 +89,10 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class StudioDestination(val title: String, val icon: ImageVector) {
-    GALLERY("Gallery", Icons.Default.AutoAwesome),
+    GALLERY("Gallery", Icons.Default.Dashboard),
+    AI_STUDIO("AI Studio", Icons.Default.AutoAwesome),
     EDITOR("Editor", Icons.Default.Edit),
-    SIMULATOR("Home Grid", Icons.Default.Dashboard),
+    SIMULATOR("Home Grid", Icons.Default.PushPin),
     BLUEPRINT("Blueprint", Icons.Default.Code)
 }
 
@@ -205,6 +207,7 @@ fun WidgetStudioApp() {
                                 activeBlueprint = it
                                 activeDestination = StudioDestination.EDITOR
                             },
+                            onNavigateTo = { activeDestination = it },
                             onToggleTask = { scope.launch { WidgetStudioDataStore.toggleTask(context, it) } },
                             onToggleTimer = { scope.launch { WidgetStudioDataStore.toggleTimerRunning(context) } },
                             onResetTimer = { scope.launch { WidgetStudioDataStore.resetTimer(context) } },
@@ -326,6 +329,7 @@ fun WidgetStudioApp() {
                             activeBlueprint = it
                             activeDestination = StudioDestination.EDITOR
                         },
+                        onNavigateTo = { activeDestination = it },
                         onToggleTask = { scope.launch { WidgetStudioDataStore.toggleTask(context, it) } },
                         onToggleTimer = { scope.launch { WidgetStudioDataStore.toggleTimerRunning(context) } },
                         onResetTimer = { scope.launch { WidgetStudioDataStore.resetTimer(context) } },
@@ -360,6 +364,7 @@ private fun WorkAreaContent(
     dashboardState: DeviceDashboardState,
     onBlueprintChange: (WidgetBlueprint) -> Unit,
     onSelectTemplate: (WidgetBlueprint) -> Unit,
+    onNavigateTo: (StudioDestination) -> Unit,
     onToggleTask: (String) -> Unit,
     onToggleTimer: () -> Unit,
     onResetTimer: () -> Unit,
@@ -373,7 +378,23 @@ private fun WorkAreaContent(
             tasks = tasks,
             timerState = timerState,
             dashboardState = dashboardState,
-            onSelectBlueprint = onSelectTemplate
+            onSelectBlueprint = onSelectTemplate,
+            onOpenAiStudio = { onNavigateTo(StudioDestination.AI_STUDIO) }
+        )
+        StudioDestination.AI_STUDIO -> AiStudioScreen(
+            currentBlueprint = blueprint,
+            tasks = tasks,
+            timerState = timerState,
+            dashboardState = dashboardState,
+            onBlueprintGenerated = onBlueprintChange,
+            onOpenInEditor = { generated ->
+                onBlueprintChange(generated)
+                onNavigateTo(StudioDestination.EDITOR)
+            },
+            onToggleTask = onToggleTask,
+            onToggleTimer = onToggleTimer,
+            onResetTimer = onResetTimer,
+            onRefreshDashboard = onRefreshDashboard
         )
         StudioDestination.EDITOR -> EditorScreen(
             blueprint = blueprint,

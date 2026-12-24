@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import com.widgetstudio.app.data.WidgetStudioDataStore
 import com.widgetstudio.app.widget.DashboardWidget
 import com.widgetstudio.app.widget.FocusTimerWidget
+import com.widgetstudio.app.widget.QuoteWidget
 import com.widgetstudio.app.widget.TaskWidget
 import java.util.concurrent.TimeUnit
 
@@ -56,6 +57,11 @@ class WidgetUpdateWorker(
             val timerGlanceIds = manager.getGlanceIds(FocusTimerWidget::class.java)
             for (glanceId in timerGlanceIds) {
                 FocusTimerWidget().update(appContext, glanceId)
+            }
+
+            val quoteGlanceIds = manager.getGlanceIds(QuoteWidget::class.java)
+            for (glanceId in quoteGlanceIds) {
+                QuoteWidget().update(appContext, glanceId)
             }
 
             Result.success()

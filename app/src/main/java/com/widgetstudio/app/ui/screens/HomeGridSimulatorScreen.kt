@@ -56,6 +56,7 @@ import com.widgetstudio.app.model.WidgetType
 import com.widgetstudio.app.ui.components.LiveWidgetCard
 import com.widgetstudio.app.widget.DashboardWidgetReceiver
 import com.widgetstudio.app.widget.FocusTimerWidgetReceiver
+import com.widgetstudio.app.widget.QuoteWidgetReceiver
 import com.widgetstudio.app.widget.TaskWidgetReceiver
 
 @Composable
@@ -297,7 +298,7 @@ fun pinWidgetToHomeScreen(context: Context, blueprint: WidgetBlueprint) {
             WidgetType.TASKS -> TaskWidgetReceiver::class.java
             WidgetType.FOCUS_TIMER -> FocusTimerWidgetReceiver::class.java
             WidgetType.DEVICE_DASHBOARD -> DashboardWidgetReceiver::class.java
-            WidgetType.DAILY_QUOTE -> TaskWidgetReceiver::class.java
+            WidgetType.DAILY_QUOTE -> QuoteWidgetReceiver::class.java
         }
         val provider = ComponentName(context, receiverClass)
 

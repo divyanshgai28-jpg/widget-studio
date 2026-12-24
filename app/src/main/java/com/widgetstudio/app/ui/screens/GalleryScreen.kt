@@ -52,6 +52,7 @@ fun GalleryScreen(
     timerState: FocusTimerState,
     dashboardState: DeviceDashboardState,
     onSelectBlueprint: (WidgetBlueprint) -> Unit,
+    onOpenAiStudio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -95,18 +96,36 @@ fun GalleryScreen(
 
                 Spacer(modifier = Modifier.width(16.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Create My Widget • Studio",
+                        text = "Create My Widget • AI Studio",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = "Curated interactive templates designed for Galaxy Tab S10 FE & One UI tablets.",
+                        text = "Generate custom widgets via natural language AI prompts or pick starter templates.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Button(
+                    onClick = onOpenAiStudio,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("✨ Ask AI", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

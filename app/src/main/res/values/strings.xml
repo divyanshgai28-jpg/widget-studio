@@ -6,4 +6,6 @@
     <string name="widget_timer_description">Interactive countdown focus session timer with quick controls</string>
     <string name="widget_dashboard_name">Galaxy Tab Device Dashboard</string>
     <string name="widget_dashboard_description">Battery status, system health, and greetings with WorkManager refresh</string>
+    <string name="widget_quote_name">Daily Insight &amp; Custom Cards</string>
+    <string name="widget_quote_description">AI-crafted quotes, formulas, custom text, and daily motivation cards</string>
 </resources>

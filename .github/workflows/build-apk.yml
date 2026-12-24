@@ -9,9 +9,8 @@ concurrency:
   group: build-apk-${{ github.ref }}
   cancel-in-progress: true
 
-# Least privilege (ADR-041): the token can only read the repository.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -44,3 +43,20 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Direct Download Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk WidgetStudio-debug.apk
+          gh release delete latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create latest WidgetStudio-debug.apk \
+            --title "Widget Studio Latest Build" \
+            --notes "### 📱 Widget Studio Latest Debug APK
+          Direct download link for Android phones and Samsung Galaxy tablets (Galaxy Tab S10 FE):
+
+          - **[👉 Direct Download WidgetStudio-debug.apk](https://github.com/${{ github.repository }}/releases/latest/download/WidgetStudio-debug.apk)**
+
+          Automatically built from commit \`${{ github.sha }}\` on branch \`${{ github.ref_name }}\`." \
+            --target main
