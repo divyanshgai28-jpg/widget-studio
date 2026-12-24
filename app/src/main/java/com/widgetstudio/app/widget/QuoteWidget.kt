@@ -38,21 +38,21 @@ class QuoteWidget : GlanceAppWidget() {
                 val primaryAccent = try {
                     Color(android.graphics.Color.parseColor(blueprint.accent.primaryHex))
                 } catch (e: Exception) {
-                    Color(0xFF0381FE)
+                    Color(0xFFF96A4A) // Expressive Peach
                 }
 
                 val (bgColor, surfaceColor, textColor, subtextColor) = when (blueprint.style) {
                     WidgetStyle.SOLID_MATERIAL_YOU -> Quadruple(
-                        Color(0xFF282D39),
-                        Color(0xFF353B4A),
-                        Color(0xFFFFFFFF),
-                        Color(0xFFB0B7C3)
+                        Color(0xFFFFF0EA), // Soft Peach Cloud
+                        Color(0xFFFFDBCF), // Peach Container
+                        Color(0xFF3E150A), // Deep Terracotta
+                        Color(0xFF7A4A3C)  // Warm Subtitle
                     )
                     WidgetStyle.ONE_UI_FROSTED_GLASS -> Quadruple(
-                        Color(0xE61B212D),
-                        Color(0x33FFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0xCCFFFFFF)
+                        Color(0xF2FFFFFF), // Frosted Glass
+                        Color(0x33FFCCBA), // Warm Peach Highlight
+                        Color(0xFF2E1309),
+                        Color(0xFF6B3D30)
                     )
                 }
 

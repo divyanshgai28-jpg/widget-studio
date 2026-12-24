@@ -47,11 +47,26 @@ class TaskWidget : GlanceAppWidget() {
                 val completedCount = tasks.count { it.isCompleted }
                 val totalCount = tasks.size
 
-                val bgColor = Color(0xF01E222B)
-                val cardSurface = Color(0x33FFFFFF)
-                val primaryAccent = Color(0xFF0381FE) // Samsung Blue
-                val textPrimary = Color(0xFFFFFFFF)
-                val textSecondary = Color(0xFFB0B7C3)
+                val primaryAccent = try {
+                    Color(android.graphics.Color.parseColor(blueprint.accent.primaryHex))
+                } catch (e: Exception) {
+                    Color(0xFFF96A4A) // Expressive Peach
+                }
+
+                val (bgColor, cardSurface, textPrimary, textSecondary) = when (blueprint.style) {
+                    WidgetStyle.SOLID_MATERIAL_YOU -> Quadruple(
+                        Color(0xFFFFF0EA), // Soft Peach Cloud
+                        Color(0xFFFFDBCF), // Peach Container
+                        Color(0xFF3E150A), // Deep Terracotta
+                        Color(0xFF7A4A3C)  // Warm Subtitle
+                    )
+                    WidgetStyle.ONE_UI_FROSTED_GLASS -> Quadruple(
+                        Color(0xF2FFFFFF), // Frosted Glass
+                        Color(0x33FFCCBA), // Warm Peach Highlight
+                        Color(0xFF2E1309),
+                        Color(0xFF6B3D30)
+                    )
+                }
 
                 Box(
                     modifier = GlanceModifier

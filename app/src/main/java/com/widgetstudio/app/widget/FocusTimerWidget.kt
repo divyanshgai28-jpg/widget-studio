@@ -46,11 +46,26 @@ class FocusTimerWidget : GlanceAppWidget() {
                 val secs = timerState.remainingSeconds % 60
                 val formattedTime = String.format("%02d:%02d", mins, secs)
 
-                val bgColor = Color(0xF0181A20)
-                val primaryViolet = Color(0xFF7B68EE)
-                val cardGlass = Color(0x28FFFFFF)
-                val textPrimary = Color(0xFFFFFFFF)
-                val textSecondary = Color(0xFFA1A8B8)
+                val primaryAccent = try {
+                    Color(android.graphics.Color.parseColor(blueprint.accent.primaryHex))
+                } catch (e: Exception) {
+                    Color(0xFFF96A4A) // Expressive Peach
+                }
+
+                val (bgColor, cardGlass, textPrimary, textSecondary) = when (blueprint.style) {
+                    WidgetStyle.SOLID_MATERIAL_YOU -> Quadruple(
+                        Color(0xFFFFF0EA), // Soft Peach Cloud
+                        Color(0xFFFFDBCF), // Peach Container
+                        Color(0xFF3E150A), // Deep Terracotta
+                        Color(0xFF7A4A3C)  // Warm Subtitle
+                    )
+                    WidgetStyle.ONE_UI_FROSTED_GLASS -> Quadruple(
+                        Color(0xF2FFFFFF), // Frosted Glass
+                        Color(0x33FFCCBA), // Warm Peach Highlight
+                        Color(0xFF2E1309),
+                        Color(0xFF6B3D30)
+                    )
+                }
 
                 Box(
                     modifier = GlanceModifier
@@ -104,7 +119,7 @@ class FocusTimerWidget : GlanceAppWidget() {
                         Text(
                             text = formattedTime,
                             style = TextStyle(
-                                color = androidx.glance.unit.ColorProvider(primaryViolet),
+                                color = androidx.glance.unit.ColorProvider(primaryAccent),
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center
@@ -132,7 +147,7 @@ class FocusTimerWidget : GlanceAppWidget() {
                                 text = if (timerState.isRunning) "Pause" else "Start",
                                 onClick = actionRunCallback<ToggleTimerActionCallback>(),
                                 colors = ButtonDefaults.buttonColors(
-                                    backgroundColor = androidx.glance.unit.ColorProvider(primaryViolet),
+                                    backgroundColor = androidx.glance.unit.ColorProvider(primaryAccent),
                                     contentColor = androidx.glance.unit.ColorProvider(Color.White)
                                 ),
                                 modifier = GlanceModifier.height(36.dp).defaultWeight()

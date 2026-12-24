@@ -1,12 +1,13 @@
-# 📱 Widget Studio
+# 📱 Widget Studio • Create My Widget
 
-[![Direct APK Download](https://img.shields.io/badge/Download_APK-WidgetStudio.apk-0381FE?style=for-the-badge&logo=android&logoColor=white)](https://github.com/divyanshgai28-jpg/widget-studio/releases/latest/download/WidgetStudio.apk)
+[![Direct APK Download](https://img.shields.io/badge/Download_APK-WidgetStudio.apk-F96A4A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/divyanshgai28-jpg/widget-studio/releases/latest/download/WidgetStudio.apk)
 [![Build Debug APK](https://github.com/divyanshgai28-jpg/widget-studio/actions/workflows/build-apk.yml/badge.svg)](https://github.com/divyanshgai28-jpg/widget-studio/actions/workflows/build-apk.yml)
+[![Design](https://img.shields.io/badge/Design-Material_3_Expressive_Peach-F96A4A?style=flat&logo=materialdesign)](https://m3.material.io)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-3DDC84?style=flat&logo=android)](https://developer.android.com)
 [![Samsung One UI](https://img.shields.io/badge/Optimized-Samsung%20One%20UI%207%20%2F%20Galaxy%20Tab-1259C3?style=flat&logo=samsung)](https://www.samsung.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat&logo=kotlin)](https://kotlinlang.org)
 
-An Android application and home screen widget creation studio inspired by Google's **"Create My Widget"** experience, tailored with a tablet-optimized **Material You (Material 3)** design for **Samsung One UI tablets (Galaxy Tab S10 FE, 16:10 aspect ratio)** and phones.
+An Android application and home screen widget creation experience inspired by Google's **"Create My Widget"**, crafted in Google's **Material 3 Expressive Peach** design system with warm pastel peach clouds, playful bouncy spring animations, curated category cards, and tailored for **Samsung One UI tablets (Galaxy Tab S10 FE, 16:10 aspect ratio)** and Android phones.
 
 ---
 

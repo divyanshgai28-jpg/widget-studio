@@ -11,44 +11,57 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = OneUiBlue,
+private val ExpressivePeachLightScheme = lightColorScheme(
+    primary = ExpressivePeach,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF00488F),
-    onPrimaryContainer = OneUiBlueLight,
-    secondary = OneUiViolet,
+    primaryContainer = ExpressivePeachContainer,
+    onPrimaryContainer = ExpressiveOnPeachContainer,
+    secondary = ExpressivePeachHover,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF4C3DA0),
-    onSecondaryContainer = OneUiVioletLight,
-    background = Color(0xFF10131A),
-    surface = Color(0xFF181C26),
-    onBackground = Color(0xFFE2E4EC),
-    onSurface = Color(0xFFE2E4EC),
-    surfaceVariant = Color(0xFF262C3B),
-    onSurfaceVariant = Color(0xFFC3C7D4)
+    secondaryContainer = ExpressivePeachLight,
+    onSecondaryContainer = ExpressiveOnPeachContainer,
+    tertiary = Color(0xFFC05238),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDBCF),
+    onTertiaryContainer = Color(0xFF38140A),
+    background = ExpressivePeachBackground,
+    onBackground = ExpressivePeachOnSurface,
+    surface = ExpressivePeachSurface,
+    onSurface = ExpressivePeachOnSurface,
+    surfaceVariant = ExpressivePeachSurfaceVariant,
+    onSurfaceVariant = Color(0xFF5C3E35),
+    outline = ExpressivePeachBorder,
+    outlineVariant = Color(0xFFFFE0D4)
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = OneUiBlue,
-    onPrimary = Color.White,
-    primaryContainer = OneUiBlueLight,
-    onPrimaryContainer = Color(0xFF003063),
-    secondary = OneUiViolet,
-    onSecondary = Color.White,
-    secondaryContainer = OneUiVioletLight,
-    onSecondaryContainer = Color(0xFF2B1C78),
-    background = Color(0xFFF7F8FC),
-    surface = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF191C22),
-    onSurface = Color(0xFF191C22),
-    surfaceVariant = Color(0xFFE4E7F2),
-    onSurfaceVariant = Color(0xFF434753)
+private val ExpressivePeachDarkScheme = darkColorScheme(
+    primary = ExpressivePeachDark,
+    onPrimary = Color(0xFF561F10),
+    primaryContainer = ExpressivePeachDarkContainer,
+    onPrimaryContainer = ExpressiveOnPeachDarkContainer,
+    secondary = Color(0xFFFF9E80),
+    onSecondary = Color(0xFF4C190D),
+    secondaryContainer = Color(0xFF4A251C),
+    onSecondaryContainer = Color(0xFFFFDBCF),
+    tertiary = Color(0xFFFFB59D),
+    onTertiary = Color(0xFF5C2314),
+    tertiaryContainer = Color(0xFF482218),
+    onTertiaryContainer = Color(0xFFFFDBCF),
+    background = ExpressivePeachDarkBackground,
+    onBackground = ExpressivePeachDarkOnSurface,
+    surface = ExpressivePeachDarkSurface,
+    onSurface = ExpressivePeachDarkOnSurface,
+    surfaceVariant = ExpressivePeachDarkSurfaceVariant,
+    onSurfaceVariant = Color(0xFFD6BCB4),
+    outline = ExpressivePeachDarkBorder,
+    outlineVariant = Color(0xFF422C24)
 )
 
 @Composable
 fun WidgetStudioTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    // Default to false so the signature Material 3 Expressive Peach aesthetic is used
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -56,8 +69,8 @@ fun WidgetStudioTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        darkTheme -> ExpressivePeachDarkScheme
+        else -> ExpressivePeachLightScheme
     }
 
     MaterialTheme(

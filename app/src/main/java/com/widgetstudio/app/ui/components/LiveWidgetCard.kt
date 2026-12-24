@@ -73,33 +73,37 @@ fun LiveWidgetCard(
         MaterialTheme.colorScheme.primary
     }
 
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+
     val (cardBg, borderStroke, contentColor) = when (blueprint.style) {
         WidgetStyle.SOLID_MATERIAL_YOU -> {
+            val bgBrush = if (isDark) {
+                Brush.verticalGradient(listOf(Color(0xFF2D1F1A), Color(0xFF231612)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFFFFF2EC), Color(0xFFFCE5DB)))
+            }
             Triple(
-                MaterialTheme.colorScheme.surfaceVariant,
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                MaterialTheme.colorScheme.onSurfaceVariant
+                bgBrush,
+                BorderStroke(
+                    1.5.dp,
+                    if (isDark) Color(0xFF5A392F) else Color(0xFFFFCCBA)
+                ),
+                if (isDark) Color(0xFFFCECE6) else Color(0xFF3E150A)
             )
         }
         WidgetStyle.ONE_UI_FROSTED_GLASS -> {
-            val glassBrush = Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xD9222838),
-                    Color(0xB3151924)
-                )
-            )
+            val glassBrush = if (isDark) {
+                Brush.verticalGradient(listOf(Color(0xE62A1B16), Color(0xCC1A100C)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xF2FFFFFF), Color(0xEBFFF0EA)))
+            }
             Triple(
                 glassBrush,
                 BorderStroke(
                     1.dp,
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.35f),
-                            Color.White.copy(alpha = 0.08f)
-                        )
-                    )
+                    if (isDark) Color(0x40FFB59D) else Color(0x99FFDBCF)
                 ),
-                Color.White
+                if (isDark) Color(0xFFFCECE6) else Color(0xFF2F1208)
             )
         }
     }

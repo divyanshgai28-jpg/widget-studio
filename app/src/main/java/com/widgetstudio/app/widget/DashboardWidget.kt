@@ -44,11 +44,26 @@ class DashboardWidget : GlanceAppWidget() {
 
         provideContent {
             GlanceTheme {
-                val bgColor = Color(0xF01A1E26)
-                val primaryAccent = Color(0xFF0381FE)
-                val cardGlass = Color(0x28FFFFFF)
-                val textPrimary = Color(0xFFFFFFFF)
-                val textSecondary = Color(0xFFA5ACB8)
+                val primaryAccent = try {
+                    Color(android.graphics.Color.parseColor(blueprint.accent.primaryHex))
+                } catch (e: Exception) {
+                    Color(0xFFF96A4A) // Expressive Peach
+                }
+
+                val (bgColor, cardGlass, textPrimary, textSecondary) = when (blueprint.style) {
+                    WidgetStyle.SOLID_MATERIAL_YOU -> Quadruple(
+                        Color(0xFFFFF0EA), // Soft Peach Cloud
+                        Color(0xFFFFDBCF), // Peach Container
+                        Color(0xFF3E150A), // Deep Terracotta
+                        Color(0xFF7A4A3C)  // Warm Subtitle
+                    )
+                    WidgetStyle.ONE_UI_FROSTED_GLASS -> Quadruple(
+                        Color(0xF2FFFFFF), // Frosted Glass
+                        Color(0x33FFCCBA), // Warm Peach Highlight
+                        Color(0xFF2E1309),
+                        Color(0xFF6B3D30)
+                    )
+                }
 
                 Box(
                     modifier = GlanceModifier

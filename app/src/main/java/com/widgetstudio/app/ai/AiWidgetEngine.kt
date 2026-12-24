@@ -62,7 +62,7 @@ object AiWidgetEngine {
         conn.doOutput = true
 
         val systemPrompt = """
-            You are an expert Samsung One UI 7 and Android Material You widget designer.
+            You are an expert Android Material 3 Expressive and Create My Widget designer.
             Convert the user's natural language request into a widget blueprint JSON.
             Respond ONLY with a valid JSON object matching this schema:
             {
@@ -70,9 +70,9 @@ object AiWidgetEngine {
               "subtitle": "Subtitle or context",
               "type": "TASKS" or "FOCUS_TIMER" or "DEVICE_DASHBOARD" or "DAILY_QUOTE",
               "size": "SIZE_2X2" or "SIZE_4X2",
-              "style": "ONE_UI_FROSTED_GLASS" or "SOLID_MATERIAL_YOU",
-              "accent": "DYNAMIC" or "ONE_UI_BLUE" or "LAVENDER_SUNSET" or "MINT_EMERALD" or "CORAL_PEACH" or "MIDNIGHT_SLATE",
-              "cornerRadiusDp": integer between 14 and 34,
+              "style": "SOLID_MATERIAL_YOU" or "ONE_UI_FROSTED_GLASS",
+              "accent": "EXPRESSIVE_PEACH" or "WARM_CORAL" or "APRICOT_CREAM" or "EMERALD_MINT" or "LAVENDER_DREAM" or "MIDNIGHT_SLATE",
+              "cornerRadiusDp": integer between 20 and 34,
               "customText": "Text, quote, or note requested by user",
               "tasks": ["Task 1", "Task 2", "Task 3"], // only if type is TASKS
               "timerMinutes": integer, // only if type is FOCUS_TIMER
@@ -124,16 +124,16 @@ object AiWidgetEngine {
         val subtitle = data.optString("subtitle", "Created by AI")
         val typeStr = data.optString("type", "DAILY_QUOTE")
         val sizeStr = data.optString("size", "SIZE_4X2")
-        val styleStr = data.optString("style", "ONE_UI_FROSTED_GLASS")
-        val accentStr = data.optString("accent", "ONE_UI_BLUE")
-        val radius = data.optInt("cornerRadiusDp", 26).coerceIn(12, 36)
+        val styleStr = data.optString("style", "SOLID_MATERIAL_YOU")
+        val accentStr = data.optString("accent", "EXPRESSIVE_PEACH")
+        val radius = data.optInt("cornerRadiusDp", 28).coerceIn(16, 36)
         val customText = data.optString("customText", "")
-        val explanation = data.optString("explanation", "AI created this widget for you.")
+        val explanation = data.optString("explanation", "Created with Material 3 Expressive Peach design.")
 
         val widgetType = try { WidgetType.valueOf(typeStr) } catch (e: Exception) { WidgetType.TASKS }
         val widgetSize = try { WidgetSize.valueOf(sizeStr) } catch (e: Exception) { widgetType.defaultSize }
-        val widgetStyle = try { WidgetStyle.valueOf(styleStr) } catch (e: Exception) { WidgetStyle.ONE_UI_FROSTED_GLASS }
-        val accent = try { AccentPalette.valueOf(accentStr) } catch (e: Exception) { AccentPalette.ONE_UI_BLUE }
+        val widgetStyle = try { WidgetStyle.valueOf(styleStr) } catch (e: Exception) { WidgetStyle.SOLID_MATERIAL_YOU }
+        val accent = try { AccentPalette.valueOf(accentStr) } catch (e: Exception) { AccentPalette.EXPRESSIVE_PEACH }
 
         val id = "ai_${System.currentTimeMillis()}"
         val blueprint = WidgetBlueprint(
@@ -212,32 +212,28 @@ object AiWidgetEngine {
             else -> WidgetSize.SIZE_2X2
         }
 
-        // 3. Determine Style (Frosted Glass vs Solid)
-        val widgetStyle = if (lower.contains("solid") || lower.contains("material you") || lower.contains("flat") || lower.contains("opaque")) {
-            WidgetStyle.SOLID_MATERIAL_YOU
-        } else {
+        // 3. Determine Style (Solid Material 3 Expressive vs Frosted Glass)
+        val widgetStyle = if (lower.contains("glass") || lower.contains("frost") || lower.contains("translucent")) {
             WidgetStyle.ONE_UI_FROSTED_GLASS
+        } else {
+            WidgetStyle.SOLID_MATERIAL_YOU
         }
 
-        // 4. Determine Accent Palette
+        // 4. Determine Accent Palette (Material 3 Expressive Peach is primary default)
         val accent = when {
-            lower.contains("green") || lower.contains("mint") || lower.contains("emerald") || lower.contains("water") || lower.contains("health") || lower.contains("nature") -> AccentPalette.MINT_EMERALD
-            lower.contains("purple") || lower.contains("violet") || lower.contains("lavender") || lower.contains("sunset") || lower.contains("night") || lower.contains("galaxy") -> AccentPalette.LAVENDER_SUNSET
-            lower.contains("orange") || lower.contains("amber") || lower.contains("peach") || lower.contains("coral") || lower.contains("fire") || lower.contains("warm") -> AccentPalette.CORAL_PEACH
-            lower.contains("dark") || lower.contains("slate") || lower.contains("black") || lower.contains("monochrome") || lower.contains("stealth") || lower.contains("cyber") -> AccentPalette.MIDNIGHT_SLATE
-            lower.contains("dynamic") || lower.contains("system") || lower.contains("pastel") -> AccentPalette.DYNAMIC
-            lower.contains("blue") || lower.contains("samsung") || lower.contains("ocean") -> AccentPalette.ONE_UI_BLUE
-            widgetType == WidgetType.FOCUS_TIMER -> AccentPalette.LAVENDER_SUNSET
-            widgetType == WidgetType.TASKS -> AccentPalette.MINT_EMERALD
-            widgetType == WidgetType.DEVICE_DASHBOARD -> AccentPalette.ONE_UI_BLUE
-            else -> AccentPalette.CORAL_PEACH
+            lower.contains("green") || lower.contains("mint") || lower.contains("emerald") || lower.contains("nature") -> AccentPalette.EMERALD_MINT
+            lower.contains("purple") || lower.contains("violet") || lower.contains("lavender") -> AccentPalette.LAVENDER_DREAM
+            lower.contains("dark") || lower.contains("slate") || lower.contains("black") -> AccentPalette.MIDNIGHT_SLATE
+            lower.contains("coral") || lower.contains("sunset") || lower.contains("amber") -> AccentPalette.WARM_CORAL
+            lower.contains("apricot") || lower.contains("cream") || lower.contains("sand") -> AccentPalette.APRICOT_CREAM
+            else -> AccentPalette.EXPRESSIVE_PEACH
         }
 
         // 5. Corner radius
         val cornerRadius = when {
-            lower.contains("sharp") || lower.contains("box") -> 16
+            lower.contains("sharp") || lower.contains("box") -> 18
             lower.contains("pill") || lower.contains("round") || lower.contains("bubble") -> 32
-            else -> 26
+            else -> 28
         }
 
         // 6. Extract or write custom title & subtitle

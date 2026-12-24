@@ -50,15 +50,15 @@ object WidgetStudioDataStore {
 
     val DEFAULT_BLUEPRINTS = listOf(
         WidgetBlueprint(
-            id = "template_tasks",
-            type = WidgetType.TASKS,
-            title = "Daily Priorities",
-            subtitle = "Galaxy Tab Workspace",
-            size = WidgetSize.SIZE_4X2,
-            style = WidgetStyle.ONE_UI_FROSTED_GLASS,
-            accent = AccentPalette.ONE_UI_BLUE,
-            cornerRadiusDp = 26,
-            customText = "5 goals tracked today"
+            id = "template_quote",
+            type = WidgetType.DAILY_QUOTE,
+            title = "Daily Insight",
+            subtitle = "Mindset & Growth",
+            size = WidgetSize.SIZE_2X2,
+            style = WidgetStyle.SOLID_MATERIAL_YOU,
+            accent = AccentPalette.EXPRESSIVE_PEACH,
+            cornerRadiusDp = 28,
+            customText = "Simplicity is the ultimate sophistication. Form follows thought."
         ),
         WidgetBlueprint(
             id = "template_focus",
@@ -66,32 +66,32 @@ object WidgetStudioDataStore {
             title = "Focus Session",
             subtitle = "Deep Work Mode",
             size = WidgetSize.SIZE_2X2,
-            style = WidgetStyle.ONE_UI_FROSTED_GLASS,
-            accent = AccentPalette.LAVENDER_SUNSET,
+            style = WidgetStyle.SOLID_MATERIAL_YOU,
+            accent = AccentPalette.WARM_CORAL,
             cornerRadiusDp = 28,
             customText = "25 min focus interval"
+        ),
+        WidgetBlueprint(
+            id = "template_tasks",
+            type = WidgetType.TASKS,
+            title = "Daily Priorities",
+            subtitle = "Galaxy Tab Workspace",
+            size = WidgetSize.SIZE_4X2,
+            style = WidgetStyle.SOLID_MATERIAL_YOU,
+            accent = AccentPalette.APRICOT_CREAM,
+            cornerRadiusDp = 28,
+            customText = "5 goals tracked today"
         ),
         WidgetBlueprint(
             id = "template_dashboard",
             type = WidgetType.DEVICE_DASHBOARD,
             title = "Galaxy Tab S10 FE",
-            subtitle = "System & Power Hub",
+            subtitle = "Battery & Clock Hub",
             size = WidgetSize.SIZE_4X2,
-            style = WidgetStyle.SOLID_MATERIAL_YOU,
-            accent = AccentPalette.DYNAMIC,
-            cornerRadiusDp = 26,
-            customText = "Battery 88% • All systems optimal"
-        ),
-        WidgetBlueprint(
-            id = "template_quote",
-            type = WidgetType.DAILY_QUOTE,
-            title = "Daily Insight",
-            subtitle = "Creativity & Craft",
-            size = WidgetSize.SIZE_2X2,
             style = WidgetStyle.ONE_UI_FROSTED_GLASS,
-            accent = AccentPalette.MINT_EMERALD,
-            cornerRadiusDp = 24,
-            customText = "Simplicity is the ultimate sophistication. Form follows thought."
+            accent = AccentPalette.EXPRESSIVE_PEACH,
+            cornerRadiusDp = 28,
+            customText = "Battery 88% • All systems optimal"
         )
     )
 
