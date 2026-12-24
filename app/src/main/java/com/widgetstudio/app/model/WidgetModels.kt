@@ -76,3 +76,10 @@ data class WidgetBlueprint(
     val opacityPercent: Int = 85,
     val lastUpdatedMillis: Long = System.currentTimeMillis()
 )
+
+data class WidgetThemeColors(
+    val bgColor: androidx.compose.ui.graphics.Color,
+    val cardSurface: androidx.compose.ui.graphics.Color,
+    val textPrimary: androidx.compose.ui.graphics.Color,
+    val textSecondary: androidx.compose.ui.graphics.Color
+)

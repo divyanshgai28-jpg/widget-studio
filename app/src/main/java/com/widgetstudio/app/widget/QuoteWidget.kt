@@ -1,6 +1,7 @@
 package com.widgetstudio.app.widget
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -15,6 +16,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
@@ -25,6 +27,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.widgetstudio.app.data.WidgetStudioDataStore
 import com.widgetstudio.app.model.WidgetStyle
+import com.widgetstudio.app.model.WidgetThemeColors
 import kotlinx.coroutines.flow.first
 
 class QuoteWidget : GlanceAppWidget() {
@@ -41,18 +44,18 @@ class QuoteWidget : GlanceAppWidget() {
                     Color(0xFFF96A4A) // Expressive Peach
                 }
 
-                val (bgColor, surfaceColor, textColor, subtextColor) = when (blueprint.style) {
-                    WidgetStyle.SOLID_MATERIAL_YOU -> Quadruple(
-                        Color(0xFFFFF0EA), // Soft Peach Cloud
-                        Color(0xFFFFDBCF), // Peach Container
-                        Color(0xFF3E150A), // Deep Terracotta
-                        Color(0xFF7A4A3C)  // Warm Subtitle
+                val themeColors = when (blueprint.style) {
+                    WidgetStyle.SOLID_MATERIAL_YOU -> WidgetThemeColors(
+                        bgColor = Color(0xFFFFF0EA), // Soft Peach Cloud
+                        cardSurface = Color(0xFFFFDBCF), // Peach Container
+                        textPrimary = Color(0xFF3E150A), // Deep Terracotta
+                        textSecondary = Color(0xFF7A4A3C) // Warm Subtitle
                     )
-                    WidgetStyle.ONE_UI_FROSTED_GLASS -> Quadruple(
-                        Color(0xF2FFFFFF), // Frosted Glass
-                        Color(0x33FFCCBA), // Warm Peach Highlight
-                        Color(0xFF2E1309),
-                        Color(0xFF6B3D30)
+                    WidgetStyle.ONE_UI_FROSTED_GLASS -> WidgetThemeColors(
+                        bgColor = Color(0xF2FFFFFF), // Frosted Glass
+                        cardSurface = Color(0x33FFCCBA), // Warm Peach Highlight
+                        textPrimary = Color(0xFF2E1309),
+                        textSecondary = Color(0xFF6B3D30)
                     )
                 }
 
@@ -60,7 +63,7 @@ class QuoteWidget : GlanceAppWidget() {
                     modifier = GlanceModifier
                         .fillMaxSize()
                         .cornerRadius(cornerRadius)
-                        .background(bgColor)
+                        .background(themeColors.bgColor)
                         .padding(14.dp)
                 ) {
                     Column(
@@ -70,7 +73,7 @@ class QuoteWidget : GlanceAppWidget() {
                         Box(
                             modifier = GlanceModifier
                                 .cornerRadius(10.dp)
-                                .background(surfaceColor)
+                                .background(themeColors.cardSurface)
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
@@ -91,7 +94,7 @@ class QuoteWidget : GlanceAppWidget() {
                                 "“Simplicity is the ultimate sophistication. Form follows thought.”"
                             },
                             style = TextStyle(
-                                color = androidx.glance.unit.ColorProvider(textColor),
+                                color = androidx.glance.unit.ColorProvider(themeColors.textPrimary),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Normal
                             ),
@@ -103,8 +106,8 @@ class QuoteWidget : GlanceAppWidget() {
 
                         // Subtitle / Attribution footer
                         RowFooter(
-                            subtitle = blueprint.subtitle.ifBlank { "— Studio Wisdom" },
-                            subtextColor = subtextColor
+                            subtitle = blueprint.subtitle.ifBlank { "— Mindset & Growth" },
+                            subtextColor = themeColors.textSecondary
                         )
                     }
                 }
@@ -113,12 +116,12 @@ class QuoteWidget : GlanceAppWidget() {
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun RowFooter(
     subtitle: String,
     subtextColor: Color
 ) {
-    androidx.glance.layout.Row(
+    Row(
         modifier = GlanceModifier.fillMaxWidth(),
         horizontalAlignment = Alignment.End
     ) {
@@ -132,8 +135,6 @@ private fun RowFooter(
         )
     }
 }
-
-private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 class QuoteWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = QuoteWidget()

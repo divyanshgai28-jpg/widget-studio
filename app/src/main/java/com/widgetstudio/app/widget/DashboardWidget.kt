@@ -33,6 +33,8 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.widgetstudio.app.data.WidgetStudioDataStore
+import com.widgetstudio.app.model.WidgetStyle
+import com.widgetstudio.app.model.WidgetThemeColors
 import com.widgetstudio.app.worker.WidgetUpdateWorker
 import kotlinx.coroutines.flow.first
 
@@ -50,26 +52,30 @@ class DashboardWidget : GlanceAppWidget() {
                     Color(0xFFF96A4A) // Expressive Peach
                 }
 
-                val (bgColor, cardGlass, textPrimary, textSecondary) = when (blueprint.style) {
-                    WidgetStyle.SOLID_MATERIAL_YOU -> Quadruple(
-                        Color(0xFFFFF0EA), // Soft Peach Cloud
-                        Color(0xFFFFDBCF), // Peach Container
-                        Color(0xFF3E150A), // Deep Terracotta
-                        Color(0xFF7A4A3C)  // Warm Subtitle
+                val themeColors = when (blueprint.style) {
+                    WidgetStyle.SOLID_MATERIAL_YOU -> WidgetThemeColors(
+                        bgColor = Color(0xFFFFF0EA), // Soft Peach Cloud
+                        cardSurface = Color(0xFFFFDBCF), // Peach Container
+                        textPrimary = Color(0xFF3E150A), // Deep Terracotta
+                        textSecondary = Color(0xFF7A4A3C) // Warm Subtitle
                     )
-                    WidgetStyle.ONE_UI_FROSTED_GLASS -> Quadruple(
-                        Color(0xF2FFFFFF), // Frosted Glass
-                        Color(0x33FFCCBA), // Warm Peach Highlight
-                        Color(0xFF2E1309),
-                        Color(0xFF6B3D30)
+                    WidgetStyle.ONE_UI_FROSTED_GLASS -> WidgetThemeColors(
+                        bgColor = Color(0xF2FFFFFF), // Frosted Glass
+                        cardSurface = Color(0x33FFCCBA), // Warm Peach Highlight
+                        textPrimary = Color(0xFF2E1309),
+                        textSecondary = Color(0xFF6B3D30)
                     )
                 }
+
+                val cardGlass = themeColors.cardSurface
+                val textPrimary = themeColors.textPrimary
+                val textSecondary = themeColors.textSecondary
 
                 Box(
                     modifier = GlanceModifier
                         .fillMaxSize()
                         .cornerRadius(24.dp)
-                        .background(bgColor)
+                        .background(themeColors.bgColor)
                         .padding(14.dp)
                 ) {
                     Column(
