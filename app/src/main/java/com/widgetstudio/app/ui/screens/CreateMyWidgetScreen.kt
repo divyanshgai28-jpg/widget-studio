@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.widgetstudio.app.ai.AiWidgetEngine
@@ -258,10 +260,20 @@ fun CreateMyWidgetScreen(
                     Column {
                         HeaderBranding()
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Expressive Scalloped Hero Centerpiece
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ScallopedArchetypeHero(blueprint = currentBlueprint)
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
 
                         Text(
-                            text = "Explore Categories",
+                            text = "Make these your own",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -353,11 +365,21 @@ fun CreateMyWidgetScreen(
             ) {
                 HeaderBranding()
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Expressive Scalloped Hero Centerpiece
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ScallopedArchetypeHero(blueprint = currentBlueprint)
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
 
                 // Curated Category Carousel
                 Text(
-                    text = "Pick an idea or category",
+                    text = "Make these your own",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -428,47 +450,112 @@ fun CreateMyWidgetScreen(
     }
 }
 
+private val ScallopedFlowerShape = GenericShape { size, _ ->
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val baseRadius = minOf(cx, cy) * 0.80f
+    val amplitude = minOf(cx, cy) * 0.08f
+    val lobes = 10
+    val points = 180
+    for (i in 0 until points) {
+        val angle = (i * 2.0 * Math.PI / points)
+        val r = baseRadius + amplitude * kotlin.math.cos(lobes * angle).toFloat()
+        val x = cx + r * kotlin.math.cos(angle).toFloat()
+        val y = cy + r * kotlin.math.sin(angle).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
 @Composable
-private fun HeaderBranding() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+private fun HeaderBranding(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Expressive Star Badge in Peach Gradient
+        // Expressive Star Badge in Warm Peach
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(44.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(ExpressivePeach, ExpressivePeachHover)
-                    )
-                )
-                .shadow(elevation = 8.dp, shape = CircleShape, spotColor = ExpressivePeach.copy(alpha = 0.5f)),
+                .background(ExpressivePeachLight),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.AutoAwesome,
                 contentDescription = null,
-                tint = Color.White,
+                tint = ExpressivePeach,
                 modifier = Modifier.size(24.dp)
             )
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        Column {
+        Text(
+            text = "Create your own custom widget",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            letterSpacing = (-0.5).sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Choose an archetype, or describe your own",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun ScallopedArchetypeHero(
+    blueprint: WidgetBlueprint,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(136.dp)
+            .shadow(elevation = 10.dp, shape = ScallopedFlowerShape, spotColor = ExpressivePeach.copy(alpha = 0.35f))
+            .clip(ScallopedFlowerShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(ExpressivePeachLight, ExpressivePeachContainer)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Icon(
+                imageVector = when (blueprint.type) {
+                    WidgetType.DAILY_QUOTE -> Icons.Default.FormatQuote
+                    WidgetType.FOCUS_TIMER -> Icons.Default.Timer
+                    WidgetType.TASKS -> Icons.Default.CheckCircle
+                    WidgetType.DEVICE_DASHBOARD -> Icons.Default.BatteryChargingFull
+                },
+                contentDescription = null,
+                tint = ExpressivePeach,
+                modifier = Modifier.size(34.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Create My Widget",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
+                text = blueprint.title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                letterSpacing = (-0.5).sp
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
             Text(
-                text = "Describe what you want to see, or pick a starting idea.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = blueprint.size.cellsText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ExpressivePeach
             )
         }
     }
@@ -635,19 +722,27 @@ private fun HowsThisStage(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(ExpressivePeach)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(ExpressivePeach)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "How's this?",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "How's this?",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "Add your widget now, or keep making changes",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
