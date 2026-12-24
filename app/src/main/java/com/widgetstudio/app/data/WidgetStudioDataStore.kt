@@ -228,6 +228,10 @@ object WidgetStudioDataStore {
         }
     }
 
+    fun exportBlueprintJson(blueprint: WidgetBlueprint): String {
+        return json.encodeToString(blueprint)
+    }
+
     // Legacy helpers
     fun getSelectedBlueprint(context: Context): Flow<WidgetBlueprint> = getSlotBlueprint(context, 1)
 
