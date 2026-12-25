@@ -34,3 +34,14 @@ val GlassPeachBorderDark = Color(0x33FFB59D)
 val TabletWallpaperPeachTop = Color(0xFFFFE0D2)
 val TabletWallpaperPeachBottom = Color(0xFFF96A4A)
 val DockPeachBackground = Color(0x40FFFFFF)
+
+// Ronas IT Luminous Dribbble Aesthetic Tokens
+val RonasNeonPeach = Color(0xFFFF6E6A)
+val RonasNeonMagenta = Color(0xFFE93B81)
+val RonasElectricViolet = Color(0xFF8B5CF6)
+val RonasMidnightDark = Color(0xFF0F0E17)
+val RonasMidnightCard = Color(0xFF1B1A28)
+val RonasMidnightCardElevated = Color(0xFF262438)
+val RonasMidnightPill = Color(0xFF2E2C42)
+val RonasTextMuted = Color(0xFF9E9AA7)
+
