@@ -243,13 +243,13 @@ private fun UniversalGlanceCard(
                 }
 
                 WidgetArchetype.DEVICE_STATS -> {
-                    val telemetry = DeviceTelemetryManager.readTelemetry(context)
+                    val telemetry = DeviceTelemetryManager.readRealTelemetry(context)
                     Row(
                         modifier = GlanceModifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "⚡ ${telemetry.batteryPct}% Battery",
+                            text = "⚡ ${telemetry.batteryPercent}% Battery",
                             style = TextStyle(
                                 color = GlanceTheme.colors.primary,
                                 fontSize = 12.sp,
@@ -258,7 +258,7 @@ private fun UniversalGlanceCard(
                         )
                         Spacer(modifier = GlanceModifier.width(12.dp))
                         Text(
-                            text = "💾 ${telemetry.usedStorageGb} GB Used",
+                            text = "💾 ${telemetry.storagePercent}% Storage",
                             style = TextStyle(
                                 color = GlanceTheme.colors.onSurface,
                                 fontSize = 12.sp
@@ -267,7 +267,7 @@ private fun UniversalGlanceCard(
                     }
                     Spacer(modifier = GlanceModifier.height(4.dp))
                     Text(
-                        text = "📶 ${telemetry.networkType} • Galaxy Tab",
+                        text = "📶 ${telemetry.networkLabel} • Galaxy Tab",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
                             fontSize = 10.sp

@@ -283,7 +283,7 @@ private fun TimerLayout(
     onBlueprintUpdate: ((WidgetBlueprint) -> Unit)?
 ) {
     var isRunning by remember { mutableStateOf(blueprint.timerRunning) }
-    var secondsLeft by remember { mutableIntStateOf(blueprint.timerRemaining.takeIf { it > 0 } ?: blueprint.timerSeconds.takeIf { it > 0 } ?: 1500) }
+    var secondsLeft by remember { mutableIntStateOf(blueprint.timerRemaining.takeIf { it > 0 } ?: (blueprint.timerSeconds?.takeIf { it > 0 }) ?: 1500) }
 
     LaunchedEffect(isRunning) {
         while (isRunning && secondsLeft > 0) {
@@ -391,7 +391,7 @@ private fun TimerLayout(
                     .size(36.dp)
                     .clickable {
                         isRunning = false
-                        secondsLeft = blueprint.timerSeconds.takeIf { it > 0 } ?: 1500
+                        secondsLeft = (blueprint.timerSeconds?.takeIf { it > 0 }) ?: 1500
                         val resetFormatted = String.format("%02d:%02d", secondsLeft / 60, secondsLeft % 60)
                         onBlueprintUpdate?.invoke(
                             blueprint.copy(
@@ -483,7 +483,7 @@ private fun DeviceStatsLayout(
     isWide: Boolean
 ) {
     val context = LocalContext.current
-    val telemetry = remember { DeviceTelemetryManager.readTelemetry(context) }
+    val telemetry = remember { DeviceTelemetryManager.readRealTelemetry(context) }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -531,7 +531,7 @@ private fun DeviceStatsLayout(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${telemetry.batteryPct}%",
+                    text = "${telemetry.batteryPercent}%",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -546,13 +546,13 @@ private fun DeviceStatsLayout(
             // Storage
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "${telemetry.usedStorageGb} GB",
+                    text = "${telemetry.storagePercent}%",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Used (${telemetry.storagePct}%)",
+                    text = telemetry.storageStatusNote,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -568,7 +568,7 @@ private fun DeviceStatsLayout(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = telemetry.networkType,
+                    text = telemetry.networkLabel,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface

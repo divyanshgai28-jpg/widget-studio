@@ -334,10 +334,11 @@ fun WidgetStudioMainScreen() {
                                     }
                                 },
                                 onRefreshLiveMetric = {
-                                    if (activeBlueprint.apiUrl != null) {
+                                    val url = activeBlueprint.apiUrl
+                                    if (!url.isNullOrBlank()) {
                                         scope.launch {
                                             val freshVal = AiWidgetEngine.fetchLiveApiMetric(
-                                                activeBlueprint.apiUrl,
+                                                url,
                                                 activeBlueprint.apiJsonPath,
                                                 activeBlueprint.apiUnit
                                             )
