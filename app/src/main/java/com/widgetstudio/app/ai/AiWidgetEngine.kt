@@ -25,8 +25,8 @@ data class AiWidgetResult(
 
 object AiWidgetEngine {
 
-    private const val PRIMARY_MODEL = "gemini-3.5-flash"
-    private const val FALLBACK_MODEL = "gemini-2.5-flash"
+    private const val PRIMARY_MODEL = "gemini-2.5-flash"
+    private const val FALLBACK_MODEL = "gemini-1.5-flash"
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
     private val httpClient = OkHttpClient.Builder()
@@ -36,8 +36,7 @@ object AiWidgetEngine {
         .build()
 
     /**
-     * Generates a WidgetBlueprint using Gemini 3.5 Flash via OkHttp with a strict JSON schema.
-     * Automatically falls back to gemini-2.5-flash if gemini-3.5-flash is not yet provisioned on the user's key/region.
+     * Generates a clean Material You WidgetBlueprint using Gemini 2.5 Flash via OkHttp with a strict JSON schema.
      */
     suspend fun generateWidget(
         prompt: String,
@@ -59,7 +58,7 @@ object AiWidgetEngine {
     }
 
     /**
-     * Validation test call to check if the user's Gemini API key works with Gemini 3.5 Flash.
+     * Validation test call to check if the user's Gemini API key works.
      */
     suspend fun validateApiKey(apiKey: String): Result<Boolean> = withContext(Dispatchers.IO) {
         val key = apiKey.trim()
@@ -94,7 +93,6 @@ object AiWidgetEngine {
                     if (response.isSuccessful) {
                         return@withContext Result.success(true)
                     } else if (response.code == 404) {
-                        // Model not available on this endpoint yet, try fallback model
                         lastError = IOException("HTTP 404 from $model")
                     } else {
                         val body = response.body?.string().orEmpty()
@@ -118,7 +116,6 @@ object AiWidgetEngine {
         isVariation: Boolean,
         slot: Int
     ): AiWidgetResult {
-        // Try Gemini 3.5 Flash first; if 404, gracefully fall back to 2.5 Flash
         val models = listOf(PRIMARY_MODEL, FALLBACK_MODEL)
         var lastException: Exception? = null
 
@@ -128,14 +125,14 @@ object AiWidgetEngine {
             } catch (e: IOException) {
                 if (e.message?.contains("404") == true || e.message?.contains("not found", ignoreCase = true) == true) {
                     lastException = e
-                    continue // Try fallback
+                    continue
                 } else {
                     throw e
                 }
             }
         }
 
-        throw lastException ?: IOException("Failed to generate widget with Gemini 3.5 Flash.")
+        throw lastException ?: IOException("Failed to generate widget with Gemini.")
     }
 
     private fun executeGeminiRequest(
@@ -148,8 +145,8 @@ object AiWidgetEngine {
         val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
 
         val systemInstruction = """
-            You are Google's "Create My Widget" Material You AI engine for Android tablets & phones.
-            Convert the user's prompt into a strict JSON widget blueprint.
+            You are Google's official "Create My Widget" Material You AI engine for Android tablets & phones.
+            Convert the user's prompt into a clean, minimalist JSON widget blueprint.
             Rules:
             - archetype: Choose strictly from "QUOTE", "TIMER", "CHECKLIST", "DEVICE_STATS", "COUNTER", "LIVE_METRIC".
             - title: Crisp title (max 22 chars).
@@ -161,7 +158,6 @@ object AiWidgetEngine {
             - progress: Float 0.0 to 1.0 when progress makes sense, else null.
             - items: Array of up to 4 short strings (max 32 chars each) for CHECKLIST; empty array [] otherwise.
             - accentTone: "PRIMARY", "SECONDARY", "TERTIARY", or "ERROR".
-            - surfaceStyle: "GLASS" if user mentions glass/frosted/translucent/One UI, else "SOLID".
             - size: "4x2" for checklists, device stats, or wide cards; "2x2" for compact timers, counters, or quotes.
             - apiUrl: Optional free, public, CORS-friendly, no-auth HTTPS JSON URL ONLY when user asks for real-time external data:
               * Weather: https://api.open-meteo.com/v1/forecast?latitude=28.5355&longitude=77.3910&current_weather=true (apiJsonPath: "current_weather.temperature", apiUnit: "°C")
@@ -218,10 +214,6 @@ object AiWidgetEngine {
                             put("type", "STRING")
                             put("enum", JSONArray(listOf("PRIMARY", "SECONDARY", "TERTIARY", "ERROR")))
                         })
-                        put("surfaceStyle", JSONObject().apply {
-                            put("type", "STRING")
-                            put("enum", JSONArray(listOf("SOLID", "GLASS")))
-                        })
                         put("size", JSONObject().apply {
                             put("type", "STRING")
                             put("enum", JSONArray(listOf("2x2", "4x2")))
@@ -231,7 +223,7 @@ object AiWidgetEngine {
                         put("apiUnit", JSONObject().apply { put("type", "STRING"); put("nullable", true) })
                         put("explanation", JSONObject().apply { put("type", "STRING") })
                     })
-                    put("required", JSONArray(listOf("archetype", "title", "subtitle", "primaryMetric", "accentTone", "surfaceStyle", "size")))
+                    put("required", JSONArray(listOf("archetype", "title", "subtitle", "primaryMetric", "accentTone", "size")))
                 })
             })
         }
@@ -259,7 +251,7 @@ object AiWidgetEngine {
             val rawJsonText = parts?.optJSONObject(0)?.optString("text").orEmpty()
 
             if (rawJsonText.isBlank()) {
-                throw IOException("Gemini 3.5 Flash returned an empty response. Please try again.")
+                throw IOException("Gemini returned an empty response. Please try again.")
             }
 
             val obj = JSONObject(rawJsonText)
@@ -312,9 +304,9 @@ object AiWidgetEngine {
                 items = itemsList,
                 checkedStates = checkedStates,
                 accentTone = obj.optString("accentTone", "PRIMARY").uppercase(),
-                surfaceStyle = obj.optString("surfaceStyle", "SOLID").uppercase(),
+                surfaceStyle = "SOLID",
                 size = widgetSize,
-                cornerRadiusDp = 28,
+                cornerRadiusDp = 24,
                 apiUrl = if (obj.isNull("apiUrl")) null else obj.optString("apiUrl"),
                 apiJsonPath = if (obj.isNull("apiJsonPath")) null else obj.optString("apiJsonPath"),
                 apiUnit = if (obj.isNull("apiUnit")) null else obj.optString("apiUnit"),
@@ -323,8 +315,8 @@ object AiWidgetEngine {
                 lastUpdatedMillis = System.currentTimeMillis()
             )
 
-            val explanation = obj.optString("explanation", "Created with Gemini 3.5 Flash structured synthesis.")
-            return AiWidgetResult(blueprint, explanation, "Gemini 3.5 Flash")
+            val explanation = obj.optString("explanation", "Created with Gemini 2.5 Flash structured synthesis.")
+            return AiWidgetResult(blueprint, explanation, "Gemini 2.5 Flash")
         }
     }
 

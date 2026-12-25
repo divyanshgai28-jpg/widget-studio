@@ -1,7 +1,6 @@
 package com.widgetstudio.app.widget
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -17,6 +16,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -27,7 +27,6 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -84,6 +83,10 @@ class Slot3WidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = Slot3Widget()
 }
 
+/**
+ * Pure Solid Material You Glance Widget Card.
+ * Uses strictly GlanceTheme.colors with zero glass, blur, or contrast bugs.
+ */
 @androidx.compose.runtime.Composable
 private fun UniversalGlanceCard(
     context: Context,
@@ -91,25 +94,17 @@ private fun UniversalGlanceCard(
     slotNum: Int,
     glanceId: GlanceId
 ) {
-    val isGlass = blueprint.surfaceStyle.equals("GLASS", ignoreCase = true)
-    val bgColor = if (isGlass) Color(0xF2FFFFFF) else Color(0xFFFFF0EA)
-    val textColor = Color(0xFF24150E)
-    val subtextColor = Color(0xFF6B4B3F)
-    val primaryColor = when (blueprint.accentTone.uppercase()) {
-        "SECONDARY" -> Color(0xFF4E3E39)
-        "TERTIARY" -> Color(0xFF059669)
-        "ERROR" -> Color(0xFFE53935)
-        else -> Color(0xFFF96A4A)
-    }
-
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .cornerRadius(blueprint.cornerRadiusDp.dp)
-            .background(bgColor)
-            .padding(14.dp)
+            .cornerRadius(24.dp)
+            .background(GlanceTheme.colors.widgetBackground)
+            .padding(16.dp)
     ) {
-        Column(modifier = GlanceModifier.fillMaxSize()) {
+        Column(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.Top
+        ) {
             // Header Row: Title & Subtitle / Slot
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
@@ -120,7 +115,7 @@ private fun UniversalGlanceCard(
                         text = blueprint.title,
                         maxLines = 1,
                         style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(textColor),
+                            color = GlanceTheme.colors.onSurface,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -130,19 +125,18 @@ private fun UniversalGlanceCard(
                             text = blueprint.subtitle,
                             maxLines = 1,
                             style = TextStyle(
-                                color = androidx.glance.unit.ColorProvider(subtextColor),
+                                color = GlanceTheme.colors.onSurfaceVariant,
                                 fontSize = 11.sp
                             )
                         )
                     }
                 }
 
-                // Slot Badge
                 Text(
                     text = "Slot $slotNum",
                     style = TextStyle(
-                        color = androidx.glance.unit.ColorProvider(primaryColor),
-                        fontSize = 10.sp,
+                        color = GlanceTheme.colors.primary,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -155,21 +149,16 @@ private fun UniversalGlanceCard(
                 WidgetArchetype.CHECKLIST -> {
                     val maxItems = if (blueprint.size == WidgetSize.SIZE_4X2) 3 else 2
                     val visibleItems = blueprint.items.take(maxItems)
-                    val doneCount = blueprint.checkedStates.count { it }
+                    val doneCount = blueprint.checkedStates.take(visibleItems.size).count { it }
 
-                    Row(
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "$doneCount/${blueprint.items.size} Done",
-                            style = TextStyle(
-                                color = androidx.glance.unit.ColorProvider(primaryColor),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                    Text(
+                        text = "$doneCount/${visibleItems.size} Done",
+                        style = TextStyle(
+                            color = GlanceTheme.colors.primary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                    }
+                    )
 
                     Spacer(modifier = GlanceModifier.height(4.dp))
 
@@ -203,125 +192,122 @@ private fun UniversalGlanceCard(
                                 text = itemText,
                                 maxLines = 1,
                                 style = TextStyle(
-                                    color = androidx.glance.unit.ColorProvider(if (checked) subtextColor else textColor),
+                                    color = if (checked) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
                                     fontSize = 11.sp
                                 )
                             )
                         }
                     }
                 }
+
                 WidgetArchetype.TIMER -> {
                     Text(
                         text = blueprint.primaryMetric.ifBlank { "25:00" },
                         style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(primaryColor),
-                            fontSize = 32.sp,
+                            color = GlanceTheme.colors.primary,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.Bold
                         )
                     )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    Spacer(modifier = GlanceModifier.height(2.dp))
                     Text(
-                        text = if (blueprint.timerRunning) "Running • Tap in app" else "Paused • Tap in app",
+                        text = "Focus Session",
                         style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(subtextColor),
+                            color = GlanceTheme.colors.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     )
                 }
+
                 WidgetArchetype.QUOTE -> {
                     Text(
                         text = "“${blueprint.primaryMetric}”",
-                        maxLines = 3,
+                        maxLines = if (blueprint.size == WidgetSize.SIZE_4X2) 3 else 2,
                         style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(textColor),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = 12.sp
                         )
                     )
-                    if (!blueprint.quoteAuthor.isNullOrBlank()) {
+                    blueprint.quoteAuthor?.let { author ->
                         Spacer(modifier = GlanceModifier.height(4.dp))
                         Text(
-                            text = "— ${blueprint.quoteAuthor}",
+                            text = "— $author",
+                            maxLines = 1,
                             style = TextStyle(
-                                color = androidx.glance.unit.ColorProvider(subtextColor),
-                                fontSize = 10.sp
+                                color = GlanceTheme.colors.onSurfaceVariant,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         )
                     }
                 }
-                WidgetArchetype.COUNTER -> {
-                    Text(
-                        text = blueprint.primaryMetric.ifBlank { "${blueprint.counterValue} / ${blueprint.counterTarget} ${blueprint.counterUnit}" },
-                        style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(primaryColor),
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
-                    Row(modifier = GlanceModifier.fillMaxWidth()) {
-                        Text(
-                            text = "Target: ${blueprint.counterTarget} ${blueprint.counterUnit}",
-                            style = TextStyle(
-                                color = androidx.glance.unit.ColorProvider(subtextColor),
-                                fontSize = 11.sp
-                            )
-                        )
-                    }
-                }
+
                 WidgetArchetype.DEVICE_STATS -> {
-                    val stats = DeviceTelemetryManager.readRealTelemetry(context)
+                    val telemetry = DeviceTelemetryManager.readTelemetry(context)
                     Row(
                         modifier = GlanceModifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = GlanceModifier.defaultWeight()) {
-                            Text(
-                                text = "Battery",
-                                style = TextStyle(color = androidx.glance.unit.ColorProvider(subtextColor), fontSize = 10.sp)
+                        Text(
+                            text = "⚡ ${telemetry.batteryPct}% Battery",
+                            style = TextStyle(
+                                color = GlanceTheme.colors.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "${stats.batteryPercent}%",
-                                style = TextStyle(color = androidx.glance.unit.ColorProvider(primaryColor), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(modifier = GlanceModifier.width(12.dp))
+                        Text(
+                            text = "💾 ${telemetry.usedStorageGb} GB Used",
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurface,
+                                fontSize = 12.sp
                             )
-                        }
-                        Column(modifier = GlanceModifier.defaultWeight()) {
-                            Text(
-                                text = "Storage",
-                                style = TextStyle(color = androidx.glance.unit.ColorProvider(subtextColor), fontSize = 10.sp)
-                            )
-                            Text(
-                                text = "${stats.storagePercent}%",
-                                style = TextStyle(color = androidx.glance.unit.ColorProvider(textColor), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            )
-                        }
-                        Column(modifier = GlanceModifier.defaultWeight()) {
-                            Text(
-                                text = "Network",
-                                style = TextStyle(color = androidx.glance.unit.ColorProvider(subtextColor), fontSize = 10.sp)
-                            )
-                            Text(
-                                text = stats.networkLabel,
-                                style = TextStyle(color = androidx.glance.unit.ColorProvider(textColor), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            )
-                        }
+                        )
                     }
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    Text(
+                        text = "📶 ${telemetry.networkType} • Galaxy Tab",
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 10.sp
+                        )
+                    )
                 }
+
+                WidgetArchetype.COUNTER -> {
+                    Text(
+                        text = blueprint.primaryMetric.ifBlank { "${blueprint.counterValue} / ${blueprint.counterTarget} ${blueprint.counterUnit}" },
+                        style = TextStyle(
+                            color = GlanceTheme.colors.primary,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Spacer(modifier = GlanceModifier.height(2.dp))
+                    Text(
+                        text = "Daily Habit Tracker",
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 10.sp
+                        )
+                    )
+                }
+
                 WidgetArchetype.LIVE_METRIC -> {
                     Text(
                         text = blueprint.primaryMetric,
-                        maxLines = 2,
                         style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(primaryColor),
+                            color = GlanceTheme.colors.primary,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold
                         )
                     )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    Spacer(modifier = GlanceModifier.height(2.dp))
                     Text(
-                        text = if (blueprint.apiUrl != null) "Live JSON • ${blueprint.lastUpdated}" else "Updated ${blueprint.lastUpdated}",
+                        text = "Live API Metric • Updated ${blueprint.lastUpdated}",
                         style = TextStyle(
-                            color = androidx.glance.unit.ColorProvider(subtextColor),
+                            color = GlanceTheme.colors.onSurfaceVariant,
                             fontSize = 10.sp
                         )
                     )
@@ -331,38 +317,38 @@ private fun UniversalGlanceCard(
     }
 }
 
+/**
+ * Action Callback to toggle checklist items directly from the home screen widget.
+ */
 class SlotToggleChecklistCallback : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters
-    ) {
-        val slotNum = parameters[SlotKey] ?: 1
-        val idx = parameters[IndexKey] ?: 0
-        val currentBp = WidgetStudioDataStore.getSlotBlueprint(context, slotNum).first()
-        val currentStates = currentBp.checkedStates.toMutableList()
-        while (currentStates.size < currentBp.items.size) {
-            currentStates.add(false)
-        }
-        if (idx in currentStates.indices) {
-            currentStates[idx] = !currentStates[idx]
-            val done = currentStates.count { it }
-            val updated = currentBp.copy(
-                checkedStates = currentStates,
-                primaryMetric = "$done/${currentBp.items.size} Done",
-                progress = if (currentBp.items.isNotEmpty()) done.toFloat() / currentBp.items.size.toFloat() else 0f
-            )
-            WidgetStudioDataStore.saveSlotBlueprint(context, slotNum, updated)
-            when (slotNum) {
-                1 -> Slot1Widget().update(context, glanceId)
-                2 -> Slot2Widget().update(context, glanceId)
-                3 -> Slot3Widget().update(context, glanceId)
-            }
-        }
-    }
 
     companion object {
-        val SlotKey = ActionParameters.Key<Int>("slot_num")
-        val IndexKey = ActionParameters.Key<Int>("item_idx")
+        val SlotKey = ActionParameters.Key<Int>("slot_key")
+        val IndexKey = ActionParameters.Key<Int>("index_key")
+    }
+
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val slotNum = parameters[SlotKey] ?: 1
+        val index = parameters[IndexKey] ?: 0
+
+        val currentBp = WidgetStudioDataStore.getSlotBlueprint(context, slotNum).first()
+        val nextChecked = currentBp.checkedStates.toMutableList()
+        while (nextChecked.size <= index) nextChecked.add(false)
+        nextChecked[index] = !nextChecked[index]
+
+        val doneCount = nextChecked.count { it }
+        val updatedBp = currentBp.copy(
+            checkedStates = nextChecked,
+            primaryMetric = "$doneCount/${currentBp.items.size} Done",
+            progress = if (currentBp.items.isNotEmpty()) doneCount.toFloat() / currentBp.items.size else 0f
+        )
+
+        WidgetStudioDataStore.saveSlotBlueprint(context, slotNum, updatedBp)
+
+        when (slotNum) {
+            2 -> Slot2Widget().updateAll(context)
+            3 -> Slot3Widget().updateAll(context)
+            else -> Slot1Widget().updateAll(context)
+        }
     }
 }
