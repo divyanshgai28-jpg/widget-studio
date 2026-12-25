@@ -25,7 +25,8 @@ data class AiWidgetResult(
 
 object AiWidgetEngine {
 
-    private const val GEMINI_MODEL = "gemini-2.5-flash"
+    private const val PRIMARY_MODEL = "gemini-3.5-flash"
+    private const val FALLBACK_MODEL = "gemini-2.5-flash"
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
     private val httpClient = OkHttpClient.Builder()
@@ -35,8 +36,8 @@ object AiWidgetEngine {
         .build()
 
     /**
-     * Generates a WidgetBlueprint using Gemini 2.5 Flash via OkHttp with a strict JSON schema.
-     * Throws an Exception with clear user-facing messages if the key is missing, invalid, or network fails.
+     * Generates a WidgetBlueprint using Gemini 3.5 Flash via OkHttp with a strict JSON schema.
+     * Automatically falls back to gemini-2.5-flash if gemini-3.5-flash is not yet provisioned on the user's key/region.
      */
     suspend fun generateWidget(
         prompt: String,
@@ -54,60 +55,97 @@ object AiWidgetEngine {
             throw IllegalStateException("Gemini API Key is missing. Tap the Settings icon (⚙) at the top to add your Google AI Studio API key.")
         }
 
-        callGemini25Flash(trimmedPrompt, trimmedKey, isVariation, slot)
+        callGeminiWithFallback(trimmedPrompt, trimmedKey, isVariation, slot)
     }
 
     /**
-     * Quick validation test call to check if the user's Gemini API key works.
+     * Validation test call to check if the user's Gemini API key works with Gemini 3.5 Flash.
      */
     suspend fun validateApiKey(apiKey: String): Result<Boolean> = withContext(Dispatchers.IO) {
         val key = apiKey.trim()
         if (key.isBlank()) return@withContext Result.failure(IllegalArgumentException("Key cannot be blank"))
 
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$GEMINI_MODEL:generateContent?key=$key"
-        val payload = JSONObject().apply {
-            put("contents", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("parts", JSONArray().apply {
-                        put(JSONObject().apply { put("text", "Ping") })
+        val pingModels = listOf(PRIMARY_MODEL, FALLBACK_MODEL)
+        var lastError: Exception? = null
+
+        for (model in pingModels) {
+            val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
+            val payload = JSONObject().apply {
+                put("contents", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("parts", JSONArray().apply {
+                            put(JSONObject().apply { put("text", "Ping") })
+                        })
                     })
                 })
-            })
-            put("generationConfig", JSONObject().apply {
-                put("maxOutputTokens", 5)
-            })
-        }
-
-        try {
-            val req = Request.Builder()
-                .url(endpoint)
-                .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
-                .build()
-
-            val resp = httpClient.newCall(req).execute()
-            resp.use { response ->
-                if (response.isSuccessful) {
-                    Result.success(true)
-                } else {
-                    val body = response.body?.string().orEmpty()
-                    val errorMsg = try {
-                        JSONObject(body).optJSONObject("error")?.optString("message")
-                    } catch (_: Exception) { null } ?: "HTTP ${response.code} error from Gemini"
-                    Result.failure(IOException(errorMsg))
-                }
+                put("generationConfig", JSONObject().apply {
+                    put("maxOutputTokens", 5)
+                })
             }
-        } catch (e: Exception) {
-            Result.failure(e)
+
+            try {
+                val req = Request.Builder()
+                    .url(endpoint)
+                    .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+
+                val resp = httpClient.newCall(req).execute()
+                resp.use { response ->
+                    if (response.isSuccessful) {
+                        return@withContext Result.success(true)
+                    } else if (response.code == 404) {
+                        // Model not available on this endpoint yet, try fallback model
+                        lastError = IOException("HTTP 404 from $model")
+                    } else {
+                        val body = response.body?.string().orEmpty()
+                        val errorMsg = try {
+                            JSONObject(body).optJSONObject("error")?.optString("message")
+                        } catch (_: Exception) { null } ?: "HTTP ${response.code} error from Gemini"
+                        return@withContext Result.failure(IOException(errorMsg))
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e
+            }
         }
+
+        Result.failure(lastError ?: IOException("Unable to reach Gemini API"))
     }
 
-    private fun callGemini25Flash(
+    private fun callGeminiWithFallback(
         userPrompt: String,
         apiKey: String,
         isVariation: Boolean,
         slot: Int
     ): AiWidgetResult {
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$GEMINI_MODEL:generateContent?key=$apiKey"
+        // Try Gemini 3.5 Flash first; if 404, gracefully fall back to 2.5 Flash
+        val models = listOf(PRIMARY_MODEL, FALLBACK_MODEL)
+        var lastException: Exception? = null
+
+        for (model in models) {
+            try {
+                return executeGeminiRequest(model, userPrompt, apiKey, isVariation, slot)
+            } catch (e: IOException) {
+                if (e.message?.contains("404") == true || e.message?.contains("not found", ignoreCase = true) == true) {
+                    lastException = e
+                    continue // Try fallback
+                } else {
+                    throw e
+                }
+            }
+        }
+
+        throw lastException ?: IOException("Failed to generate widget with Gemini 3.5 Flash.")
+    }
+
+    private fun executeGeminiRequest(
+        modelName: String,
+        userPrompt: String,
+        apiKey: String,
+        isVariation: Boolean,
+        slot: Int
+    ): AiWidgetResult {
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
 
         val systemInstruction = """
             You are Google's "Create My Widget" Material You AI engine for Android tablets & phones.
@@ -138,7 +176,7 @@ object AiWidgetEngine {
             userPrompt
         }
 
-        // Build Gemini 2.5 Flash Request with responseMimeType and responseSchema
+        // Build Gemini Request with responseMimeType and responseSchema
         val requestJson = JSONObject().apply {
             put("systemInstruction", JSONObject().apply {
                 put("parts", JSONArray().apply {
@@ -221,7 +259,7 @@ object AiWidgetEngine {
             val rawJsonText = parts?.optJSONObject(0)?.optString("text").orEmpty()
 
             if (rawJsonText.isBlank()) {
-                throw IOException("Gemini 2.5 Flash returned an empty response. Please try again.")
+                throw IOException("Gemini 3.5 Flash returned an empty response. Please try again.")
             }
 
             val obj = JSONObject(rawJsonText)
@@ -251,22 +289,25 @@ object AiWidgetEngine {
                 obj.optDouble("progress", 0.5).toFloat().coerceIn(0f, 1f)
             } else null
 
-            val checkedStates = List(itemsList.size) { it == 0 }
+            val checkedStates = when (archetype) {
+                WidgetArchetype.CHECKLIST -> List(itemsList.size) { it < 2 }
+                else -> emptyList()
+            }
 
             val blueprint = WidgetBlueprint(
                 id = UUID.randomUUID().toString(),
-                slot = slot,
+                slot = slot.coerceIn(1, 3),
                 archetype = archetype,
-                title = obj.optString("title", "Widget Studio").take(22),
-                subtitle = obj.optString("subtitle", "").take(34),
-                primaryMetric = obj.optString("primaryMetric", "Ready"),
+                title = obj.optString("title", "My Widget").take(24),
+                subtitle = obj.optString("subtitle", "").take(36),
+                primaryMetric = obj.optString("primaryMetric", "10:00").take(120),
                 quoteAuthor = if (obj.isNull("quoteAuthor")) null else obj.optString("quoteAuthor"),
                 timerSeconds = timerSec,
                 timerRemaining = timerSec,
                 timerRunning = false,
                 counterValue = counterVal,
                 counterTarget = counterTgt,
-                counterUnit = obj.optString("counterUnit", "cups"),
+                counterUnit = obj.optString("counterUnit", "items"),
                 progress = prog,
                 items = itemsList,
                 checkedStates = checkedStates,
@@ -282,8 +323,8 @@ object AiWidgetEngine {
                 lastUpdatedMillis = System.currentTimeMillis()
             )
 
-            val explanation = obj.optString("explanation", "Created with Gemini 2.5 Flash structured synthesis.")
-            return AiWidgetResult(blueprint, explanation, "Gemini 2.5 Flash")
+            val explanation = obj.optString("explanation", "Created with Gemini 3.5 Flash structured synthesis.")
+            return AiWidgetResult(blueprint, explanation, "Gemini 3.5 Flash")
         }
     }
 
@@ -295,7 +336,7 @@ object AiWidgetEngine {
         try {
             val req = Request.Builder()
                 .url(apiUrl)
-                .header("Accept", "application/json")
+                .header("User-Agent", "WidgetStudio-Android/2.0")
                 .build()
 
             val resp = httpClient.newCall(req).execute()

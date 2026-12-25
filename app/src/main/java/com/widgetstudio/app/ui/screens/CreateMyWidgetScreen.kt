@@ -120,12 +120,12 @@ import com.widgetstudio.app.widget.Slot3Widget
 import com.widgetstudio.app.widget.Slot3WidgetReceiver
 import kotlinx.coroutines.launch
 
-// Material 3 Organic Scalloped Shape
+// Google Material 3 Organic Scalloped Shape
 private val ScallopedFlowerShape = GenericShape { size, _ ->
     val cx = size.width / 2f
     val cy = size.height / 2f
-    val baseRadius = minOf(cx, cy) * 0.80f
-    val amplitude = minOf(cx, cy) * 0.08f
+    val baseRadius = minOf(cx, cy) * 0.82f
+    val amplitude = minOf(cx, cy) * 0.09f
     val lobes = 10
     val points = 180
     for (i in 0 until points) {
@@ -167,7 +167,6 @@ fun CreateMyWidgetScreen(
     var promptInput by remember { mutableStateOf("") }
     var isGenerating by remember { mutableStateOf(false) }
 
-    // Synchronize local active blueprint with slot blueprint
     val activeBp = slotBlueprint
 
     val archetypes = remember {
@@ -182,10 +181,10 @@ fun CreateMyWidgetScreen(
     }
 
     val suggestionChips = listOf(
-        "🌤️ Noida Weather" to "Live weather temperature in Greater Noida India using Open-Meteo public API with frosted glass style",
+        "🌤️ Live Weather" to "Live weather temperature in Greater Noida India using Open-Meteo public API with frosted glass style",
         "📜 Stoic Quote" to "Marcus Aurelius stoic mindset quote with warm editorial quote layout",
         "⏱️ 30m Focus" to "30-minute deep study Pomodoro focus timer with tertiary accent",
-        "✅ 4 Study Goals" to "4 priority study goals checklist for today: Physics PYQs, Organic Revision, Calculus Drill, Mock Test",
+        "✅ 4 Priorities" to "4 priority study goals checklist for today: Physics PYQs, Organic Revision, Calculus Drill, Mock Test",
         "₿ Bitcoin Price" to "Live Bitcoin price in USD using CoinGecko simple price public API",
         "💧 Water Tracker" to "Daily water hydration counter targeting 8 glasses with interactive plus and minus"
     )
@@ -209,7 +208,7 @@ fun CreateMyWidgetScreen(
                 val generatedBp = result.blueprint.copy(slot = activeSlot)
                 WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, generatedBp)
                 onBlueprintChange(generatedBp)
-                snackbarHostState.showSnackbar("✨ Gemini 2.5 Flash designed your widget for Slot $activeSlot!")
+                snackbarHostState.showSnackbar("✨ Gemini 3.5 Flash designed your widget for Slot $activeSlot!")
             } catch (e: Exception) {
                 val msg = e.localizedMessage ?: "Generation failed. Check your API key in Settings."
                 snackbarHostState.showSnackbar(msg)
@@ -227,99 +226,60 @@ fun CreateMyWidgetScreen(
             val isTabletLandscape = maxWidth >= 840.dp
 
             if (isTabletLandscape) {
-                // Galaxy Tab S10 FE 2-Pane Layout (50% Discovery / 50% Live Stage)
+                // Galaxy Tab S10 FE 2-Pane Minimalist Google Layout
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                        .padding(horizontal = 28.dp, vertical = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp)
                 ) {
-                    // LEFT PANE: Scalloped Hero, 3-Slot Selector, Archetypes & Prompt Dock
+                    // LEFT PANE: Minimalist Google "Create My Widget" Discovery Pane
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        Column {
-                            // Top Bar: Header & Settings Button
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column {
-                                        Text(
-                                            text = "Create your own custom widget",
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "Gemini 2.5 Flash • Tablet Studio",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = { showSettingsSheet = true },
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Settings,
-                                        contentDescription = "Gemini Settings",
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // 3-Slot Pill Selector (Slot 1, Slot 2, Slot 3)
+                        // Top Bar: Slot Selector & Settings
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             SlotPillSelector(
                                 activeSlot = activeSlot,
                                 onSelectSlot = { slotNum ->
-                                    scope.launch {
-                                        WidgetStudioDataStore.setActiveSlot(context, slotNum)
-                                    }
-                                }
+                                    scope.launch { WidgetStudioDataStore.setActiveSlot(context, slotNum) }
+                                },
+                                modifier = Modifier.weight(1f)
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
 
-                            // Scalloped Hero Badge
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
+                            IconButton(
+                                onClick = { showSettingsSheet = true },
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             ) {
-                                ScallopedActiveBadge(blueprint = activeBp)
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Gemini Settings",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
                             }
+                        }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                        // Centered Google Minimalist Hero
+                        MinimalistHeroHeader(
+                            activeBp = activeBp,
+                            slotNum = activeSlot
+                        )
 
-                            // Archetype Selector Cards ("Make these your own")
+                        // "Make these your own" Category Section
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = "Make these your own",
                                 fontSize = 14.sp,
@@ -327,8 +287,6 @@ fun CreateMyWidgetScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 4.dp)
                             )
-
-                            Spacer(modifier = Modifier.height(8.dp))
 
                             ArchetypeCardsGrid(
                                 archetypes = archetypes,
@@ -343,59 +301,45 @@ fun CreateMyWidgetScreen(
                                     onBlueprintChange(updated)
                                 }
                             )
+                        }
 
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Prompt Suggestions with Horizontal Content Padding (20.dp) so edge never clips
-                            Text(
-                                text = "Try a live prompt",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 20.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(suggestionChips) { (chipLabel, chipPrompt) ->
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                        modifier = Modifier.clickable {
-                                            promptInput = chipPrompt
-                                            submitPrompt(chipPrompt)
-                                        }
-                                    ) {
-                                        Text(
-                                            text = chipLabel,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                        )
+                        // Suggestion Chips with 20.dp horizontal padding
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(suggestionChips) { (chipLabel, chipPrompt) ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier.clickable {
+                                        promptInput = chipPrompt
+                                        submitPrompt(chipPrompt)
                                     }
+                                ) {
+                                    Text(
+                                        text = chipLabel,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                    )
                                 }
                             }
                         }
 
-                        // Bottom Pill Prompt Dock
-                        Column(modifier = Modifier.padding(top = 16.dp)) {
-                            PillPromptDock(
-                                prompt = promptInput,
-                                isGenerating = isGenerating,
-                                onPromptChange = { promptInput = it },
-                                onSubmit = { submitPrompt(promptInput) }
-                            )
-                        }
+                        // Minimalist Pill Prompt Dock
+                        PillPromptDock(
+                            prompt = promptInput,
+                            isGenerating = isGenerating,
+                            onPromptChange = { promptInput = it },
+                            onSubmit = { submitPrompt(promptInput) }
+                        )
                     }
 
-                    // RIGHT PANE: "How's this?" Interactive Review Stage + Customizer + Pin Button
+                    // RIGHT PANE: "How's this?" Live Review Stage
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -439,37 +383,35 @@ fun CreateMyWidgetScreen(
                     }
                 }
             } else {
-                // Phone & Compact Portrait Stream
+                // Phone & Compact Portrait Minimalist Flow
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Header Bar
+                    // Top Bar: Slot Selector & Settings
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "Create your own custom widget",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Pick an archetype or describe anything",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        SlotPillSelector(
+                            activeSlot = activeSlot,
+                            onSelectSlot = { slotNum ->
+                                scope.launch { WidgetStudioDataStore.setActiveSlot(context, slotNum) }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Spacer(modifier = Modifier.width(10.dp))
+
                         IconButton(
                             onClick = { showSettingsSheet = true },
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
@@ -477,25 +419,15 @@ fun CreateMyWidgetScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // 3-Slot Selector
-                    SlotPillSelector(
-                        activeSlot = activeSlot,
-                        onSelectSlot = { slotNum ->
-                            scope.launch { WidgetStudioDataStore.setActiveSlot(context, slotNum) }
-                        }
+                    // Minimalist Centered Hero matching Google screenshots
+                    MinimalistHeroHeader(
+                        activeBp = activeBp,
+                        slotNum = activeSlot
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    ScallopedActiveBadge(blueprint = activeBp)
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Suggestion Chips with 20.dp horizontal padding
+                    // Suggestion Chips with 20.dp horizontal content padding
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -503,7 +435,7 @@ fun CreateMyWidgetScreen(
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                                 modifier = Modifier.clickable {
                                     promptInput = chipPrompt
                                     submitPrompt(chipPrompt)
@@ -520,8 +452,6 @@ fun CreateMyWidgetScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
                     // Prompt Dock
                     PillPromptDock(
                         prompt = promptInput,
@@ -530,8 +460,32 @@ fun CreateMyWidgetScreen(
                         onSubmit = { submitPrompt(promptInput) }
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    // Archetype Category Grid
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Make these your own",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
 
+                        ArchetypeCardsGrid(
+                            archetypes = archetypes,
+                            selectedArchetype = activeBp.archetype,
+                            onSelect = { arch ->
+                                val starter = WidgetStudioDataStore.STARTER_TEMPLATES.find { it.archetype == arch }
+                                    ?: WidgetStudioDataStore.DEFAULT_SLOT_1
+                                val updated = starter.copy(slot = activeSlot)
+                                scope.launch { WidgetStudioDataStore.saveSlotBlueprint(context, activeSlot, updated) }
+                                onBlueprintChange(updated)
+                            }
+                        )
+                    }
+
+                    // Review Stage ("How's this?")
                     ReviewStageCard(
                         blueprint = activeBp,
                         tasks = tasks,
@@ -590,21 +544,113 @@ fun CreateMyWidgetScreen(
 }
 
 // -----------------------------------------------------------------------------
-// 3-SLOT SELECTOR (Slot 1, Slot 2, Slot 3)
+// 1. MINIMALIST GOOGLE HERO HEADER (Directly Inspired by Google "Create My Widget")
+// -----------------------------------------------------------------------------
+@Composable
+private fun MinimalistHeroHeader(
+    activeBp: WidgetBlueprint,
+    slotNum: Int
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Delicate 4-pointed star icon
+        Icon(
+            imageVector = Icons.Default.AutoAwesome,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(26.dp)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Large clean headline
+        Text(
+            text = "Create your own\ncustom widget",
+            textAlign = TextAlign.Center,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            lineHeight = 32.sp
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Muted subtitle
+        Text(
+            text = "Choose a suggestion, or describe your own",
+            textAlign = TextAlign.Center,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Centerpiece Organic Scalloped Flower Badge (Floats freely without heavy outer card)
+        Box(
+            modifier = Modifier
+                .size(150.dp)
+                .clip(ScallopedFlowerShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            // Floating clean pill badge in center of flower
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                shadowElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = activeBp.archetype.iconSymbol,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = activeBp.title,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// 2. 3-SLOT SELECTOR (Slot 1, Slot 2, Slot 3)
 // -----------------------------------------------------------------------------
 @Composable
 private fun SlotPillSelector(
     activeSlot: Int,
-    onSelectSlot: (Int) -> Unit
+    onSelectSlot: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth()
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(4.dp),
+            modifier = Modifier.padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf(1, 2, 3).forEach { slotNum ->
@@ -617,7 +663,7 @@ private fun SlotPillSelector(
                         .clickable { onSelectSlot(slotNum) }
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier.padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -634,75 +680,7 @@ private fun SlotPillSelector(
 }
 
 // -----------------------------------------------------------------------------
-// SCALLOPED ACTIVE BADGE (High-Contrast Material 3 Expressive Container)
-// -----------------------------------------------------------------------------
-@Composable
-private fun ScallopedActiveBadge(blueprint: WidgetBlueprint) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(68.dp)
-                    .clip(ScallopedFlowerShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = blueprint.archetype.iconSymbol,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = blueprint.size.cellsText,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = blueprint.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = blueprint.subtitle.ifBlank { blueprint.archetype.displayName },
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Slot ${blueprint.slot} · ${blueprint.size.cellsText} · ${blueprint.surfaceStyle}",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
-// ARCHETYPE CARDS GRID ("Make these your own" with onPrimaryContainer contrast)
+// 3. ARCHETYPE CATEGORY CARDS ("Make these your own")
 // -----------------------------------------------------------------------------
 @Composable
 private fun ArchetypeCardsGrid(
@@ -743,11 +721,11 @@ private fun ArchetypeCardItem(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = RoundedCornerShape(18.dp),
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
-            1.5.dp,
-            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            1.2.dp,
+            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
         ),
         modifier = modifier.clickable { onClick() }
     ) {
@@ -759,7 +737,10 @@ private fun ArchetypeCardItem(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .background(
+                        if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -792,7 +773,7 @@ private fun ArchetypeCardItem(
 }
 
 // -----------------------------------------------------------------------------
-// PILL PROMPT DOCK (Single Clean Material Vector Icon, Never Double Sparkle)
+// 4. PILL PROMPT DOCK (Single Clean Material Vector Icon)
 // -----------------------------------------------------------------------------
 @Composable
 private fun PillPromptDock(
@@ -804,11 +785,11 @@ private fun PillPromptDock(
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextField(
@@ -816,7 +797,7 @@ private fun PillPromptDock(
                 onValueChange = onPromptChange,
                 placeholder = {
                     Text(
-                        text = "Describe your widget for Gemini 2.5 Flash...",
+                        text = "Describe your widget for Gemini 3.5 Flash...",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                     )
@@ -837,7 +818,7 @@ private fun PillPromptDock(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clickable(enabled = !isGenerating) { onSubmit() }
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -849,7 +830,7 @@ private fun PillPromptDock(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = Icons.Default.AutoAwesome,
                             contentDescription = "Generate",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(18.dp)
@@ -862,7 +843,7 @@ private fun PillPromptDock(
 }
 
 // -----------------------------------------------------------------------------
-// "HOW'S THIS?" REVIEW STAGE CARD + STYLE CUSTOMIZER + PIN CTA
+// 5. "HOW'S THIS?" REVIEW STAGE CARD + QUICK CUSTOMIZERS + PIN CTA
 // -----------------------------------------------------------------------------
 @Composable
 private fun ReviewStageCard(
@@ -900,7 +881,7 @@ private fun ReviewStageCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Add your widget now, or customize style & tone",
+                        text = "Add your widget now, or keep making changes",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -929,11 +910,13 @@ private fun ReviewStageCard(
                     .height(220.dp)
                     .clip(RoundedCornerShape(26.dp))
                     .background(
-                        Brush.linearGradient(
-                            listOf(
+                        Brush.radialGradient(
+                            colors = listOf(
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                            )
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            ),
+                            radius = 900f
                         )
                     )
                     .padding(12.dp),
@@ -1012,139 +995,129 @@ private fun ReviewStageCard(
                     }
                 }
 
-                // Tone Selector Dots
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(
+                // Accent Tone Dots
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val tones = listOf(
                         "PRIMARY" to MaterialTheme.colorScheme.primary,
                         "SECONDARY" to MaterialTheme.colorScheme.secondary,
                         "TERTIARY" to MaterialTheme.colorScheme.tertiary,
                         "ERROR" to MaterialTheme.colorScheme.error
-                    ).forEach { (toneKey, color) ->
-                        val selected = blueprint.accentTone.equals(toneKey, ignoreCase = true)
+                    )
+                    tones.forEach { (toneKey, toneColor) ->
+                        val isSelected = blueprint.accentTone.equals(toneKey, ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(20.dp)
                                 .clip(CircleShape)
-                                .background(color)
+                                .background(toneColor)
                                 .border(
-                                    if (selected) 2.dp else 0.dp,
-                                    MaterialTheme.colorScheme.onSurface,
-                                    CircleShape
+                                    width = if (isSelected) 2.dp else 0.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    shape = CircleShape
                                 )
                                 .clickable { onUpdateBlueprint(blueprint.copy(accentTone = toneKey)) }
                         )
                     }
                 }
 
-                // Try Another Button
-                Surface(
+                // "Try Another" Variation Button
+                OutlinedButton(
+                    onClick = onTryAnother,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.clickable { onTryAnother() }
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Try Another",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = "Try Another", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Full-Width CTA: Add to Home Screen (Slot X)
-            Surface(
+            // Primary Full-Pill CTA: + Add to Home screen
+            Button(
+                onClick = onPinToLauncher,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clickable { onPinToLauncher() }
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Add to Home screen (Slot ${blueprint.slot})",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Add to Home screen (Slot ${blueprint.slot})",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
 }
 
 // -----------------------------------------------------------------------------
-// SHIMMER LOADING STATE
+// 6. SHIMMER LOADING PLACEHOLDER
 // -----------------------------------------------------------------------------
 @Composable
 private fun PulsingShimmerLoading() {
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val alpha by transition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.9f,
+    val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.85f,
         animationSpec = infiniteRepeatable(
-            animation = tween(700, easing = FastOutSlowInEasing),
+            animation = tween(800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "alpha"
     )
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = alpha),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(54.dp)
-                .scale(alpha)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 3.dp,
                 modifier = Modifier.size(28.dp)
             )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Gemini 3.5 Flash is designing your widget...",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = "Gemini 2.5 Flash is designing your widget...",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
-        )
     }
 }
 
 // -----------------------------------------------------------------------------
-// GEMINI SETTINGS MODAL BOTTOM SHEET
+// 7. GEMINI AI SETTINGS MODAL BOTTOM SHEET
 // -----------------------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1158,46 +1131,55 @@ private fun GeminiSettingsBottomSheet(
     var passwordVisible by remember { mutableStateOf(false) }
     var isValidating by remember { mutableStateOf(false) }
     var validationFeedback by remember { mutableStateOf<String?>(null) }
-    var isSuccess by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Gemini 3.5 Flash Settings",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Model: gemini-3.5-flash with structured JSON responseSchema",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
             Text(
-                text = "Gemini AI Settings",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Model: gemini-2.5-flash with structured JSON responseSchema",
+                text = "Enter your Google AI Studio API key below. The key is encrypted locally in Android Preferences DataStore and used exclusively for generating custom widget blueprints.",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 16.sp
             )
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Text(
-                text = "Google AI Studio API Key",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Stored privately in local Android Preferences DataStore. Required for real-time widget generation.",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedTextField(
                 value = keyInput,
@@ -1205,109 +1187,102 @@ private fun GeminiSettingsBottomSheet(
                     keyInput = it
                     validationFeedback = null
                 },
-                singleLine = true,
+                label = { Text("Gemini API Key") },
                 placeholder = { Text("AIzaSy...") },
+                singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = "Toggle key visibility"
+                            contentDescription = "Toggle visibility"
                         )
                     }
                 },
+                modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
+                )
             )
 
-            if (validationFeedback != null) {
-                Spacer(modifier = Modifier.height(6.dp))
+            validationFeedback?.let { feedback ->
                 Text(
-                    text = validationFeedback!!,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    text = feedback,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (feedback.startsWith("✓")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Test Key Button
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clickable(enabled = !isValidating && keyInput.isNotBlank()) {
-                            isValidating = true
-                            validationFeedback = null
-                            scope.launch {
-                                val res = AiWidgetEngine.validateApiKey(keyInput)
-                                isValidating = false
-                                if (res.isSuccess) {
-                                    isSuccess = true
-                                    validationFeedback = "✓ Key validated successfully with Gemini 2.5 Flash!"
-                                } else {
-                                    isSuccess = false
-                                    validationFeedback = "✕ Error: ${res.exceptionOrNull()?.message}"
-                                }
+                OutlinedButton(
+                    onClick = {
+                        if (keyInput.isBlank()) {
+                            validationFeedback = "Please enter an API key first."
+                            return@OutlinedButton
+                        }
+                        isValidating = true
+                        validationFeedback = null
+                        scope.launch {
+                            val res = AiWidgetEngine.validateApiKey(keyInput)
+                            isValidating = false
+                            validationFeedback = if (res.isSuccess) {
+                                "✓ Key validated successfully with Gemini 3.5 Flash!"
+                            } else {
+                                "Validation failed: ${res.exceptionOrNull()?.localizedMessage}"
                             }
                         }
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (isValidating) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text("Test Key", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-                        }
+                    if (isValidating) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    } else {
+                        Text("Validate Key", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                // Save Key Button
-                Surface(
+                Button(
+                    onClick = { onSaveKey(keyInput) },
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .weight(1.5f)
-                        .height(48.dp)
-                        .clickable { onSaveKey(keyInput) }
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("Save Key", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary)
-                    }
+                    Text("Save Key", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
 // -----------------------------------------------------------------------------
-// LAUNCHER PINNING HELPER
+// 8. LAUNCHER PINNING HELPER
 // -----------------------------------------------------------------------------
 private fun pinWidgetToHomeScreen(context: Context, slotNum: Int) {
-    val appWidgetManager = context.getSystemService(AppWidgetManager::class.java)
-    if (appWidgetManager == null || !appWidgetManager.isRequestPinAppWidgetSupported) {
-        Toast.makeText(context, "Launcher pinning not supported by your launcher.", Toast.LENGTH_SHORT).show()
-        return
-    }
-
+    val appWidgetManager = AppWidgetManager.getInstance(context)
     val receiverClass = when (slotNum) {
         2 -> Slot2WidgetReceiver::class.java
         3 -> Slot3WidgetReceiver::class.java
         else -> Slot1WidgetReceiver::class.java
     }
-
     val provider = ComponentName(context, receiverClass)
-    appWidgetManager.requestPinAppWidget(provider, null, null)
-    Toast.makeText(context, "Pinned Slot $slotNum to Home screen!", Toast.LENGTH_SHORT).show()
+
+    if (appWidgetManager.isRequestPinAppWidgetSupported) {
+        val success = appWidgetManager.requestPinAppWidget(provider, null, null)
+        if (success) {
+            Toast.makeText(context, "Pinning Slot $slotNum widget to home screen...", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "Launcher rejected pinning request.", Toast.LENGTH_SHORT).show()
+        }
+    } else {
+        Toast.makeText(context, "Launcher does not support automated widget pinning. Long press home screen to place Slot $slotNum.", Toast.LENGTH_LONG).show()
+    }
 }

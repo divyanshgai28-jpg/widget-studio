@@ -60,9 +60,10 @@ Type any idea in plain English, and Widget Studio's AI will write whatever you w
 4. The AI parses your intent, writes the custom copy/tasks/timer/quote, styles the corner radius, selects the color palette (**Samsung Blue, Emerald Mint, Lavender Sunset, Sunset Amber, Midnight Slate, or System Dynamic**), and applies **One UI Frosted Glass** or **Solid Material You**.
 5. Test the live widget interactively in the preview card, tap **"Pin to Launcher"** to place it on your home screen, or fine-tune it in the **Editor**!
 
-### Dual-Engine AI Architecture:
-- **Built-in Neural Semantic Engine:** Runs 100% locally on your device. Fast, deterministic, zero latency, and requires no API key or network connection.
-- **Optional Google Gemini Cloud LLM:** Enter your personal Gemini API key in settings to unlock cloud LLM creativity with complex copywriting and custom formatting.
+### AI Engine Architecture:
+- **Google Gemini 3.5 Flash Cloud LLM:** Generates structured JSON widget blueprints via OkHttp and Kotlinx Serialization with strict `responseSchema` (`gemini-3.5-flash` with graceful automatic fallback to `gemini-2.5-flash`).
+- **Live Public JSON APIs:** Real-time metrics from Open-Meteo weather, CoinGecko crypto prices, and AdviceSlip quotes.
+- **Preferences DataStore Persistence:** Save and manage your Gemini API key securely with validation feedback.
 
 ---
 
