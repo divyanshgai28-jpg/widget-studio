@@ -4,6 +4,7 @@ import com.widgetstudio.app.model.WidgetArchetype
 import com.widgetstudio.app.model.WidgetBlueprint
 import com.widgetstudio.app.model.WidgetSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -13,6 +14,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -25,60 +28,96 @@ data class AiWidgetResult(
 
 object AiWidgetEngine {
 
-    private const val PRIMARY_MODEL = "gemini-2.5-flash"
-    private const val FALLBACK_MODEL = "gemini-1.5-flash"
+    // Active Google AI Studio models as of late 2026 / Jan 2027, ordered by speed & availability
+    private val MODEL_CHAIN = listOf(
+        "gemini-3.5-flash-lite",
+        "gemini-helium",
+        "gemini-3.8-flash",
+        "gemini-2.5-flash"
+    )
+
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    private fun friendlyModelName(modelId: String): String = when (modelId) {
+        "gemini-3.5-flash-lite" -> "Gemini 3.5 Flash-Lite"
+        "gemini-helium" -> "Gemini Helium"
+        "gemini-3.8-flash" -> "Gemini 3.8 Flash"
+        "gemini-2.5-flash" -> "Gemini 2.5 Flash"
+        else -> modelId
+    }
+
     /**
-     * Generates a clean Material You WidgetBlueprint using Gemini 2.5 Flash via OkHttp with a strict JSON schema.
+     * Generates or iteratively refines a WidgetBlueprint using Google's Gemini API
+     * with structured JSON responseSchema and automatic live API hydration.
      */
     suspend fun generateWidget(
         prompt: String,
         apiKey: String?,
         isVariation: Boolean = false,
+        currentBlueprint: WidgetBlueprint? = null,
         slot: Int = 1
     ): AiWidgetResult = withContext(Dispatchers.IO) {
         val trimmedPrompt = prompt.trim()
         if (trimmedPrompt.isBlank()) {
-            throw IllegalArgumentException("Please describe your widget first.")
+            throw IllegalArgumentException("Describe the widget you want to create first.")
         }
 
         val trimmedKey = apiKey?.trim().orEmpty()
         if (trimmedKey.isBlank()) {
-            throw IllegalStateException("Gemini API Key is missing. Tap the Settings icon (⚙) at the top to add your Google AI Studio API key.")
+            throw IllegalStateException("Add your Google AI Studio API key in Settings to generate widgets.")
         }
 
-        callGeminiWithFallback(trimmedPrompt, trimmedKey, isVariation, slot)
+        val result = callGeminiWithFallback(
+            userPrompt = trimmedPrompt,
+            apiKey = trimmedKey,
+            isVariation = isVariation,
+            currentBlueprint = currentBlueprint,
+            slot = slot
+        )
+
+        // Immediately hydrate live API metrics so the very first render displays real data
+        val bp = result.blueprint
+        val hydrated = if (bp.archetype == WidgetArchetype.LIVE_METRIC && !bp.apiUrl.isNullOrBlank()) {
+            val liveVal = fetchLiveApiMetric(bp.apiUrl, bp.apiJsonPath, bp.apiUnit)
+            if (liveVal != null) {
+                bp.copy(
+                    primaryMetric = liveVal,
+                    lastUpdated = currentTimeLabel(),
+                    lastUpdatedMillis = System.currentTimeMillis()
+                )
+            } else bp
+        } else bp
+
+        result.copy(blueprint = hydrated)
     }
 
     /**
-     * Validation test call to check if the user's Gemini API key works.
+     * Validates the API key against the active model chain and returns the responding model name.
      */
-    suspend fun validateApiKey(apiKey: String): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun validateApiKey(apiKey: String): Result<String> = withContext(Dispatchers.IO) {
         val key = apiKey.trim()
-        if (key.isBlank()) return@withContext Result.failure(IllegalArgumentException("Key cannot be blank"))
+        if (key.isBlank()) return@withContext Result.failure(IllegalArgumentException("Enter an API key first."))
 
-        val pingModels = listOf(PRIMARY_MODEL, FALLBACK_MODEL)
         var lastError: Exception? = null
-
-        for (model in pingModels) {
+        for (model in MODEL_CHAIN) {
             val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
             val payload = JSONObject().apply {
                 put("contents", JSONArray().apply {
                     put(JSONObject().apply {
+                        put("role", "user")
                         put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", "Ping") })
+                            put(JSONObject().apply { put("text", "Reply with OK") })
                         })
                     })
                 })
                 put("generationConfig", JSONObject().apply {
-                    put("maxOutputTokens", 5)
+                    put("maxOutputTokens", 8)
                 })
             }
 
@@ -88,17 +127,14 @@ object AiWidgetEngine {
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .build()
 
-                val resp = httpClient.newCall(req).execute()
-                resp.use { response ->
+                httpClient.newCall(req).execute().use { response ->
                     if (response.isSuccessful) {
-                        return@withContext Result.success(true)
-                    } else if (response.code == 404) {
-                        lastError = IOException("HTTP 404 from $model")
+                        return@withContext Result.success(friendlyModelName(model))
+                    } else if (response.code == 404 || response.code == 503) {
+                        lastError = IOException("HTTP ${response.code} from $model")
                     } else {
                         val body = response.body?.string().orEmpty()
-                        val errorMsg = try {
-                            JSONObject(body).optJSONObject("error")?.optString("message")
-                        } catch (_: Exception) { null } ?: "HTTP ${response.code} error from Gemini"
+                        val errorMsg = parseErrorMessage(body, response.code)
                         return@withContext Result.failure(IOException(errorMsg))
                     }
                 }
@@ -107,27 +143,30 @@ object AiWidgetEngine {
             }
         }
 
-        Result.failure(lastError ?: IOException("Unable to reach Gemini API"))
+        Result.failure(lastError ?: IOException("Unable to reach Gemini API."))
     }
 
-    private fun callGeminiWithFallback(
+    private suspend fun callGeminiWithFallback(
         userPrompt: String,
         apiKey: String,
         isVariation: Boolean,
+        currentBlueprint: WidgetBlueprint?,
         slot: Int
     ): AiWidgetResult {
-        val models = listOf(PRIMARY_MODEL, FALLBACK_MODEL)
         var lastException: Exception? = null
 
-        for (model in models) {
-            try {
-                return executeGeminiRequest(model, userPrompt, apiKey, isVariation, slot)
-            } catch (e: IOException) {
-                if (e.message?.contains("404") == true || e.message?.contains("not found", ignoreCase = true) == true) {
+        for (model in MODEL_CHAIN) {
+            var attempt = 0
+            while (attempt < 2) {
+                try {
+                    return executeGeminiRequest(model, userPrompt, apiKey, isVariation, currentBlueprint, slot)
+                } catch (e: RetryableHttpException) {
                     lastException = e
-                    continue
-                } else {
-                    throw e
+                    if (e.code == 404) {
+                        break // Move directly to next model
+                    }
+                    attempt++
+                    if (attempt < 2) delay(700L)
                 }
             }
         }
@@ -135,44 +174,69 @@ object AiWidgetEngine {
         throw lastException ?: IOException("Failed to generate widget with Gemini.")
     }
 
+    private class RetryableHttpException(val code: Int, message: String) : IOException(message)
+
     private fun executeGeminiRequest(
         modelName: String,
         userPrompt: String,
         apiKey: String,
         isVariation: Boolean,
+        currentBlueprint: WidgetBlueprint?,
         slot: Int
     ): AiWidgetResult {
         val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
 
         val systemInstruction = """
-            You are Google's official "Create My Widget" Material You AI engine for Android tablets & phones.
-            Convert the user's prompt into a clean, minimalist JSON widget blueprint.
-            Rules:
+            You are a world-class Android widget designer for "Widget Studio", crafting minimalist Material You widgets that rival Google Pixel's finest.
+            Return clean, concise JSON matching the provided schema.
+            Guidelines:
             - archetype: Choose strictly from "QUOTE", "TIMER", "CHECKLIST", "DEVICE_STATS", "COUNTER", "LIVE_METRIC".
-            - title: Crisp title (max 22 chars).
-            - subtitle: Secondary context (max 34 chars).
-            - primaryMetric: Focal value, quote text, or countdown string.
-            - quoteAuthor: Author string if archetype is QUOTE, else null.
-            - timerSeconds: Integer seconds (e.g. 1500 for 25 min) if archetype is TIMER, else null.
-            - counterValue, counterTarget, counterUnit: Numbers & short unit if archetype is COUNTER, else null.
-            - progress: Float 0.0 to 1.0 when progress makes sense, else null.
-            - items: Array of up to 4 short strings (max 32 chars each) for CHECKLIST; empty array [] otherwise.
-            - accentTone: "PRIMARY", "SECONDARY", "TERTIARY", or "ERROR".
-            - size: "4x2" for checklists, device stats, or wide cards; "2x2" for compact timers, counters, or quotes.
-            - apiUrl: Optional free, public, CORS-friendly, no-auth HTTPS JSON URL ONLY when user asks for real-time external data:
-              * Weather: https://api.open-meteo.com/v1/forecast?latitude=28.5355&longitude=77.3910&current_weather=true (apiJsonPath: "current_weather.temperature", apiUnit: "°C")
-              * Crypto: https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd (apiJsonPath: "bitcoin.usd", apiUnit: "$")
-              * Quotes: https://api.adviceslip.com/advice (apiJsonPath: "slip.advice", apiUnit: null)
-            - explanation: A short, friendly 1-sentence design note explaining your color and layout choices.
+            - title: Crisp title (max 22 chars). Never use emojis in title.
+            - subtitle: Concise context line (max 32 chars).
+            - primaryMetric:
+              * QUOTE: Memorable short quote (under 110 chars, no surrounding quotation marks).
+              * TIMER: Formatted duration like "25:00" or "05:00".
+              * CHECKLIST: Progress summary like "0/4 Done".
+              * DEVICE_STATS: Short status like "Optimal".
+              * COUNTER: Formatted ratio like "0 / 8 cups".
+              * LIVE_METRIC: Sensible placeholder value (e.g. "24°C" or "$95,000") — the app fetches live data right after.
+            - quoteAuthor: Author name if archetype is QUOTE, else null.
+            - timerSeconds: Integer seconds (e.g. 1500 for 25 min, 300 for 5 min) if archetype is TIMER, else null.
+            - counterValue: Starting integer (e.g. 0 or 2) if COUNTER, else null.
+            - counterTarget: Positive integer target (e.g. 8) if COUNTER, else null.
+            - counterUnit: Short lowercase unit (e.g. "cups", "pages", "reps") if COUNTER, else null.
+            - progress: Float 0.0 to 1.0 when applicable, else null.
+            - items: Up to 4 concise action strings (max 30 chars each) for CHECKLIST; empty array [] otherwise.
+            - accentTone: "PRIMARY" (iris/primary), "SECONDARY" (calm neutral), "TERTIARY" (mint/wellness/weather), or "ERROR" (warm coral/focus urgency).
+            - size: "4x2" for checklists, quotes, or device stats; "2x2" for compact timers, counters, or single live metrics unless user asks for wide.
+            - apiUrl: Optional no-auth HTTPS public JSON URL ONLY when user asks for real-time external data:
+              * Weather (pick coordinates for the requested city; default New Delhi 28.6139,77.2090):
+                https://api.open-meteo.com/v1/forecast?latitude=LAT&longitude=LON&current_weather=true (apiJsonPath: "current_weather.temperature", apiUnit: "°C")
+              * Crypto (bitcoin, ethereum, solana):
+                https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd (apiJsonPath: "bitcoin.usd", apiUnit: "$")
+              * Random advice/quote:
+                https://api.adviceslip.com/advice (apiJsonPath: "slip.advice", apiUnit: null)
+            - explanation: Friendly, crisp 1-sentence note (max 110 chars) explaining what you designed.
         """.trimIndent()
 
-        val promptToSend = if (isVariation) {
-            "Create a fresh, creative alternative variation for this widget request (use different wording, items, or accent tone): $userPrompt"
-        } else {
-            userPrompt
+        val refineContext = if (currentBlueprint != null && !isVariation) {
+            """
+            Current widget state (modify ONLY what the user asks to change, or build a completely new widget if they request a different topic):
+            {"archetype":"${currentBlueprint.archetype.name}","title":"${currentBlueprint.title.replace("\"", "'")}","subtitle":"${currentBlueprint.subtitle.replace("\"", "'")}","size":"${if (currentBlueprint.size == WidgetSize.SIZE_4X2) "4x2" else "2x2"}","accentTone":"${currentBlueprint.accentTone}","items":${JSONArray(currentBlueprint.items)}}
+            """.trimIndent()
+        } else ""
+
+        val promptToSend = buildString {
+            if (refineContext.isNotBlank()) {
+                append(refineContext)
+                append("\n\nUser request: ")
+            }
+            if (isVariation) {
+                append("Create a genuinely fresh alternative variation (new wording, tone, layout, or items) for: ")
+            }
+            append(userPrompt)
         }
 
-        // Build Gemini Request with responseMimeType and responseSchema
         val requestJson = JSONObject().apply {
             put("systemInstruction", JSONObject().apply {
                 put("parts", JSONArray().apply {
@@ -188,7 +252,7 @@ object AiWidgetEngine {
                 })
             })
             put("generationConfig", JSONObject().apply {
-                put("temperature", if (isVariation) 0.9 else 0.7)
+                put("temperature", if (isVariation) 0.9 else 0.65)
                 put("responseMimeType", "application/json")
                 put("responseSchema", JSONObject().apply {
                     put("type", "OBJECT")
@@ -202,8 +266,8 @@ object AiWidgetEngine {
                         put("primaryMetric", JSONObject().apply { put("type", "STRING") })
                         put("quoteAuthor", JSONObject().apply { put("type", "STRING"); put("nullable", true) })
                         put("timerSeconds", JSONObject().apply { put("type", "INTEGER"); put("nullable", true) })
-                        put("counterValue", JSONObject().apply { put("type", "NUMBER"); put("nullable", true) })
-                        put("counterTarget", JSONObject().apply { put("type", "NUMBER"); put("nullable", true) })
+                        put("counterValue", JSONObject().apply { put("type", "INTEGER"); put("nullable", true) })
+                        put("counterTarget", JSONObject().apply { put("type", "INTEGER"); put("nullable", true) })
                         put("counterUnit", JSONObject().apply { put("type", "STRING"); put("nullable", true) })
                         put("progress", JSONObject().apply { put("type", "NUMBER"); put("nullable", true) })
                         put("items", JSONObject().apply {
@@ -223,7 +287,7 @@ object AiWidgetEngine {
                         put("apiUnit", JSONObject().apply { put("type", "STRING"); put("nullable", true) })
                         put("explanation", JSONObject().apply { put("type", "STRING") })
                     })
-                    put("required", JSONArray(listOf("archetype", "title", "subtitle", "primaryMetric", "accentTone", "size")))
+                    put("required", JSONArray(listOf("archetype", "title", "subtitle", "primaryMetric", "accentTone", "size", "explanation")))
                 })
             })
         }
@@ -233,14 +297,14 @@ object AiWidgetEngine {
             .post(requestJson.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
-        val response = httpClient.newCall(request).execute()
-        response.use { resp ->
+        httpClient.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) {
                 val errBody = resp.body?.string().orEmpty()
-                val errMsg = try {
-                    JSONObject(errBody).optJSONObject("error")?.optString("message")
-                } catch (_: Exception) { null } ?: "Gemini API error (HTTP ${resp.code}). Check your API key in Settings."
-                throw IOException(errMsg)
+                val msg = parseErrorMessage(errBody, resp.code)
+                if (resp.code == 404 || resp.code == 503 || resp.code == 500 || resp.code == 504) {
+                    throw RetryableHttpException(resp.code, msg)
+                }
+                throw IOException(msg)
             }
 
             val responseBody = resp.body?.string().orEmpty()
@@ -248,16 +312,30 @@ object AiWidgetEngine {
             val candidates = parsed.optJSONArray("candidates")
             val candidate = candidates?.optJSONObject(0)
             val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
-            val rawJsonText = parts?.optJSONObject(0)?.optString("text").orEmpty()
+            val rawText = buildString {
+                if (parts != null) {
+                    for (i in 0 until parts.length()) {
+                        val part = parts.optJSONObject(i) ?: continue
+                        if (part.optBoolean("thought", false)) continue
+                        val t = part.optString("text", "")
+                        if (t.isNotBlank()) append(t)
+                    }
+                }
+            }.trim()
 
-            if (rawJsonText.isBlank()) {
-                throw IOException("Gemini returned an empty response. Please try again.")
+            val cleanedJson = stripCodeFences(rawText)
+            if (cleanedJson.isBlank()) {
+                val finishReason = candidate?.optString("finishReason").orEmpty()
+                throw IOException(
+                    if (finishReason.isNotBlank()) "Gemini returned no widget ($finishReason). Try rephrasing."
+                    else "Gemini returned an empty response. Please try again."
+                )
             }
 
-            val obj = JSONObject(rawJsonText)
-            val archetypeStr = obj.optString("archetype", "CHECKLIST")
+            val obj = JSONObject(cleanedJson)
+            val archetypeStr = obj.optString("archetype", "CHECKLIST").uppercase()
             val archetype = try {
-                WidgetArchetype.valueOf(archetypeStr.uppercase())
+                WidgetArchetype.valueOf(archetypeStr)
             } catch (_: Exception) {
                 WidgetArchetype.CHECKLIST
             }
@@ -271,79 +349,144 @@ object AiWidgetEngine {
                 }
             }
 
-            val sizeStr = obj.optString("size", if (archetype == WidgetArchetype.CHECKLIST || archetype == WidgetArchetype.DEVICE_STATS) "4x2" else "2x2")
+            val sizeStr = obj.optString(
+                "size",
+                if (archetype == WidgetArchetype.CHECKLIST || archetype == WidgetArchetype.DEVICE_STATS) "4x2" else "2x2"
+            )
             val widgetSize = if (sizeStr.contains("4")) WidgetSize.SIZE_4X2 else WidgetSize.SIZE_2X2
 
-            val timerSec = if (obj.has("timerSeconds")) obj.optInt("timerSeconds", 1500) else 1500
-            val counterVal = if (obj.has("counterValue")) obj.optInt("counterValue", 4) else 4
-            val counterTgt = if (obj.has("counterTarget")) obj.optInt("counterTarget", 8).coerceAtLeast(1) else 8
+            val timerSec = if (obj.has("timerSeconds") && !obj.isNull("timerSeconds")) {
+                obj.optInt("timerSeconds", 1500).coerceIn(10, 86400)
+            } else 1500
+
+            val counterVal = if (obj.has("counterValue") && !obj.isNull("counterValue")) {
+                obj.optInt("counterValue", 0).coerceAtLeast(0)
+            } else 0
+
+            val counterTgt = if (obj.has("counterTarget") && !obj.isNull("counterTarget")) {
+                obj.optInt("counterTarget", 8).coerceAtLeast(1)
+            } else 8
+
+            val counterUnit = if (obj.has("counterUnit") && !obj.isNull("counterUnit")) {
+                obj.optString("counterUnit", "items").trim().ifBlank { "items" }
+            } else "items"
+
             val prog = if (obj.has("progress") && !obj.isNull("progress")) {
-                obj.optDouble("progress", 0.5).toFloat().coerceIn(0f, 1f)
+                obj.optDouble("progress", 0.0).toFloat().coerceIn(0f, 1f)
             } else null
 
             val checkedStates = when (archetype) {
-                WidgetArchetype.CHECKLIST -> List(itemsList.size) { it < 2 }
+                WidgetArchetype.CHECKLIST -> List(itemsList.size) { false }
                 else -> emptyList()
             }
+
+            val primaryMetricClean = when (archetype) {
+                WidgetArchetype.TIMER -> {
+                    val mins = timerSec / 60
+                    val secs = timerSec % 60
+                    String.format(Locale.US, "%02d:%02d", mins, secs)
+                }
+                WidgetArchetype.COUNTER -> "$counterVal / $counterTgt $counterUnit"
+                WidgetArchetype.CHECKLIST -> "0/${itemsList.size} Done"
+                else -> obj.optString("primaryMetric", "").trim().trim('"', '“', '”').take(140)
+            }
+
+            val apiUrlClean = if (obj.has("apiUrl") && !obj.isNull("apiUrl")) {
+                obj.optString("apiUrl").trim().takeIf { it.startsWith("https://") }
+            } else null
+
+            val engineLabel = friendlyModelName(modelName)
 
             val blueprint = WidgetBlueprint(
                 id = UUID.randomUUID().toString(),
                 slot = slot.coerceIn(1, 3),
                 archetype = archetype,
-                title = obj.optString("title", "My Widget").take(24),
-                subtitle = obj.optString("subtitle", "").take(36),
-                primaryMetric = obj.optString("primaryMetric", "10:00").take(120),
-                quoteAuthor = if (obj.isNull("quoteAuthor")) null else obj.optString("quoteAuthor"),
+                title = obj.optString("title", "My Widget").trim().take(24).ifBlank { "My Widget" },
+                subtitle = obj.optString("subtitle", "").trim().take(36),
+                primaryMetric = primaryMetricClean.ifBlank { "Ready" },
+                quoteAuthor = if (obj.has("quoteAuthor") && !obj.isNull("quoteAuthor")) {
+                    obj.optString("quoteAuthor").trim().takeIf { it.isNotBlank() }
+                } else null,
                 timerSeconds = timerSec,
                 timerRemaining = timerSec,
                 timerRunning = false,
+                timerTargetEndMillis = 0L,
                 counterValue = counterVal,
                 counterTarget = counterTgt,
-                counterUnit = obj.optString("counterUnit", "items"),
-                progress = prog,
+                counterUnit = counterUnit,
+                progress = prog ?: if (archetype == WidgetArchetype.COUNTER) (counterVal.toFloat() / counterTgt).coerceIn(0f, 1f) else null,
                 items = itemsList,
                 checkedStates = checkedStates,
                 accentTone = obj.optString("accentTone", "PRIMARY").uppercase(),
                 surfaceStyle = "SOLID",
                 size = widgetSize,
-                cornerRadiusDp = 24,
-                apiUrl = if (obj.isNull("apiUrl")) null else obj.optString("apiUrl"),
-                apiJsonPath = if (obj.isNull("apiJsonPath")) null else obj.optString("apiJsonPath"),
-                apiUnit = if (obj.isNull("apiUnit")) null else obj.optString("apiUnit"),
+                cornerRadiusDp = 26,
+                apiUrl = apiUrlClean,
+                apiJsonPath = if (obj.has("apiJsonPath") && !obj.isNull("apiJsonPath")) obj.optString("apiJsonPath").trim() else null,
+                apiUnit = if (obj.has("apiUnit") && !obj.isNull("apiUnit")) obj.optString("apiUnit").trim() else null,
                 lastPrompt = userPrompt,
-                lastUpdated = "Just now",
-                lastUpdatedMillis = System.currentTimeMillis()
+                lastUpdated = currentTimeLabel(),
+                lastUpdatedMillis = System.currentTimeMillis(),
+                generatedBy = engineLabel
             )
 
-            val explanation = obj.optString("explanation", "Created with Gemini 2.5 Flash structured synthesis.")
-            return AiWidgetResult(blueprint, explanation, "Gemini 2.5 Flash")
+            val explanation = obj.optString("explanation", "Crafted a clean ${widgetSize.cellsText} ${archetype.displayName.lowercase()} widget for you.").trim()
+            return AiWidgetResult(blueprint, explanation, engineLabel)
+        }
+    }
+
+    private fun stripCodeFences(raw: String): String {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("```")) return trimmed
+        return trimmed
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+    }
+
+    private fun parseErrorMessage(body: String, httpCode: Int): String {
+        val parsedMsg = try {
+            JSONObject(body).optJSONObject("error")?.optString("message")
+        } catch (_: Exception) {
+            null
+        }
+        return when {
+            !parsedMsg.isNullOrBlank() -> parsedMsg
+            httpCode == 400 -> "Invalid request or API key format (HTTP 400)."
+            httpCode == 401 || httpCode == 403 -> "Invalid Gemini API key. Check Settings (HTTP $httpCode)."
+            httpCode == 429 -> "Rate limit reached. Wait a moment and try again (HTTP 429)."
+            else -> "Gemini API error (HTTP $httpCode). Please try again."
         }
     }
 
     /**
-     * Fetches live JSON data from public APIs (Open-Meteo, CoinGecko, AdviceSlip).
+     * Fetches live JSON data from public no-auth APIs (Open-Meteo, CoinGecko, AdviceSlip).
      */
     suspend fun fetchLiveApiMetric(apiUrl: String, jsonPath: String?, unit: String?): String? = withContext(Dispatchers.IO) {
         if (!apiUrl.startsWith("https://")) return@withContext null
         try {
             val req = Request.Builder()
                 .url(apiUrl)
-                .header("User-Agent", "WidgetStudio-Android/2.0")
+                .header("User-Agent", "WidgetStudio-Android/3.0")
                 .build()
 
-            val resp = httpClient.newCall(req).execute()
-            resp.use { r ->
+            httpClient.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return@withContext null
                 val bodyStr = r.body?.string().orEmpty()
                 if (bodyStr.isBlank()) return@withContext null
 
                 val jsonRoot = JSONObject(bodyStr)
                 val rawVal = resolvePath(jsonRoot, jsonPath) ?: return@withContext null
-                return@withContext formatValue(rawVal, unit)
+                formatValue(rawVal, unit)
             }
         } catch (_: Exception) {
             null
         }
+    }
+
+    fun currentTimeLabel(): String {
+        return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
     }
 
     private fun resolvePath(root: JSONObject, path: String?): Any? {
@@ -393,7 +536,7 @@ object AiWidgetEngine {
         val num = str.toDoubleOrNull()
         val formattedNum = if (num != null) {
             val nf = NumberFormat.getNumberInstance(Locale.US)
-            nf.maximumFractionDigits = 2
+            nf.maximumFractionDigits = if (num % 1.0 == 0.0) 0 else 1
             nf.format(num)
         } else str
 

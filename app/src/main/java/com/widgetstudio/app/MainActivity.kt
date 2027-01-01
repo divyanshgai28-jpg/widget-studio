@@ -1,16 +1,26 @@
 package com.widgetstudio.app
 
+import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -20,106 +30,65 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.glance.appwidget.updateAll
 import com.widgetstudio.app.ai.AiWidgetEngine
 import com.widgetstudio.app.data.WidgetStudioDataStore
+import com.widgetstudio.app.model.AppThemeMode
+import com.widgetstudio.app.model.ChatEntry
 import com.widgetstudio.app.model.WidgetArchetype
 import com.widgetstudio.app.model.WidgetBlueprint
-import com.widgetstudio.app.model.WidgetSize
-import com.widgetstudio.app.ui.components.AudioEqualizerPlayer
-import com.widgetstudio.app.ui.components.GeminiFloatingOrb
-import com.widgetstudio.app.ui.components.LiveWidgetCard
-import com.widgetstudio.app.ui.components.LuminousWaveform
-import com.widgetstudio.app.ui.components.StarburstNebulaBackground
-import com.widgetstudio.app.ui.components.SwipeToStartSlider
+import com.widgetstudio.app.ui.components.bounceClick
+import com.widgetstudio.app.ui.screens.CreateStudioScreen
+import com.widgetstudio.app.ui.screens.HomeDashboardScreen
+import com.widgetstudio.app.ui.screens.MyWidgetsScreen
+import com.widgetstudio.app.ui.screens.SettingsSheet
+import com.widgetstudio.app.ui.screens.WelcomeHeroScreen
+import com.widgetstudio.app.ui.theme.LocalStudioPalette
 import com.widgetstudio.app.ui.theme.WidgetStudioTheme
 import com.widgetstudio.app.widget.Slot1Widget
 import com.widgetstudio.app.widget.Slot1WidgetReceiver
@@ -130,11 +99,10 @@ import com.widgetstudio.app.widget.Slot3WidgetReceiver
 import com.widgetstudio.app.worker.WidgetUpdateWorker
 import kotlinx.coroutines.launch
 
-enum class AppNavTab(val label: String) {
-    HOME("Home"),
-    STUDIO("Chats"),
-    SLOTS("Saved"),
-    SETTINGS("Account")
+enum class StudioDestination(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Rounded.Home),
+    CREATE("Create", Icons.Rounded.AutoAwesome),
+    WIDGETS("Widgets", Icons.Rounded.Dashboard)
 }
 
 class MainActivity : ComponentActivity() {
@@ -142,72 +110,112 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        // Background worker for system stats & telemetry sync
         WidgetUpdateWorker.schedulePeriodicSync(this)
 
         setContent {
-            WidgetStudioTheme {
-                WidgetStudioAppRoot()
+            val context = LocalContext.current
+            val themeMode by WidgetStudioDataStore.getThemeMode(context)
+                .collectAsState(initial = AppThemeMode.AURORA)
+
+            WidgetStudioTheme(themeMode = themeMode) {
+                WidgetStudioRoot(
+                    themeMode = themeMode,
+                    onThemeChange = { newMode ->
+                        // Persisted in composable scope
+                    }
+                )
             }
         }
     }
 }
 
-/**
- * Root Application Container implementing the Ronas IT Dribbble Experience:
- * - Screen 1: Luminous Waveform Hero & "Swipe to start" slider
- * - Screen 2: "Hi, Jasmin" / "Hi, Creator" Dashboard with Starburst Nebula & History
- * - Screen 3: Conversational AI Studio with Soundwave Player, Live Preview, and Gemini Orb
- * - Sleek 4-tab modern navigation bar
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WidgetStudioAppRoot() {
+fun WidgetStudioRoot(
+    themeMode: AppThemeMode,
+    onThemeChange: (AppThemeMode) -> Unit
+) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val keyboardController = LocalSoftwareKeyboardController.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val systemDark = isSystemInDarkTheme()
 
-    // Navigation and screen states
-    var showHeroWelcome by remember { mutableStateOf(false) }
-    var currentTab by remember { mutableStateOf(AppNavTab.HOME) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
-
-    // DataStore States
+    val onboardingDone by WidgetStudioDataStore.getOnboardingDone(context).collectAsState(initial = null)
     val savedApiKey by WidgetStudioDataStore.getGeminiApiKey(context).collectAsState(initial = "")
     val activeSlotNum by WidgetStudioDataStore.getActiveSlot(context).collectAsState(initial = 1)
+    val slot1 by WidgetStudioDataStore.getSlotBlueprint(context, 1).collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_1)
+    val slot2 by WidgetStudioDataStore.getSlotBlueprint(context, 2).collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_2)
+    val slot3 by WidgetStudioDataStore.getSlotBlueprint(context, 3).collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_3)
+    val recentBlueprints by WidgetStudioDataStore.getRecentBlueprints(context).collectAsState(initial = emptyList())
+    val favorites by WidgetStudioDataStore.getFavoriteBlueprints(context).collectAsState(initial = emptyList())
 
-    val slot1Blueprint by WidgetStudioDataStore.getSlotBlueprint(context, 1)
-        .collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_1)
-    val slot2Blueprint by WidgetStudioDataStore.getSlotBlueprint(context, 2)
-        .collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_2)
-    val slot3Blueprint by WidgetStudioDataStore.getSlotBlueprint(context, 3)
-        .collectAsState(initial = WidgetStudioDataStore.DEFAULT_SLOT_3)
-
-    val currentSlotBlueprint = when (activeSlotNum) {
-        2 -> slot2Blueprint
-        3 -> slot3Blueprint
-        else -> slot1Blueprint
-    }
-
-    var activeBlueprint by remember(currentSlotBlueprint) {
-        mutableStateOf(currentSlotBlueprint)
-    }
-
+    var replayIntro by remember { mutableStateOf(false) }
+    var destination by remember { mutableStateOf(StudioDestination.HOME) }
+    var showSettings by remember { mutableStateOf(false) }
     var promptInput by remember { mutableStateOf("") }
     var isGenerating by remember { mutableStateOf(false) }
-    var lastUserPrompt by remember { mutableStateOf("Create a daily focus routine widget") }
+    var isRefreshingLive by remember { mutableStateOf(false) }
 
-    fun submitPrompt(prompt: String, isVariation: Boolean = false) {
-        val trimmed = prompt.trim()
+    val activeSlotBlueprint = when (activeSlotNum) {
+        2 -> slot2
+        3 -> slot3
+        else -> slot1
+    }
+    var draftBlueprint by remember(activeSlotNum) { mutableStateOf(activeSlotBlueprint) }
+
+    LaunchedEffect(activeSlotBlueprint.id, activeSlotBlueprint.lastUpdatedMillis) {
+        draftBlueprint = activeSlotBlueprint
+    }
+
+    val chatMessages = remember {
+        mutableStateListOf(
+            ChatEntry(
+                isUser = false,
+                text = "Tell me what widget you want on your home screen, or ask to tweak the one above — size, tone, tasks, or live data."
+            )
+        )
+    }
+
+    val showingWelcome = replayIntro || onboardingDone == false
+
+    // Keep system status & navigation bar icon polarity crisp across every screen
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val lightBars = !showingWelcome && !systemDark
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightBars
+    }
+
+    suspend fun refreshSlotGlance(slotNum: Int) {
+        when (slotNum) {
+            2 -> Slot2Widget().updateAll(context)
+            3 -> Slot3Widget().updateAll(context)
+            else -> Slot1Widget().updateAll(context)
+        }
+    }
+
+    fun submitPrompt(rawPrompt: String, isVariation: Boolean = false) {
+        val trimmed = rawPrompt.trim()
         if (trimmed.isBlank()) {
-            scope.launch { snackbarHostState.showSnackbar("Please describe your widget first.") }
+            scope.launch { snackbarHostState.showSnackbar("Describe the widget you want first.") }
             return
         }
-        keyboardController?.hide()
+        keyboard?.hide()
+
+        if (savedApiKey.isBlank()) {
+            showSettings = true
+            scope.launch { snackbarHostState.showSnackbar("Add your Gemini API key in Settings to generate.") }
+            return
+        }
+
+        if (!isVariation) {
+            chatMessages.add(ChatEntry(isUser = true, text = trimmed))
+        } else {
+            chatMessages.add(ChatEntry(isUser = true, text = "Try another variation"))
+        }
         isGenerating = true
-        lastUserPrompt = trimmed
 
         scope.launch {
             try {
@@ -215,1452 +223,448 @@ fun WidgetStudioAppRoot() {
                     prompt = trimmed,
                     apiKey = savedApiKey,
                     isVariation = isVariation,
+                    currentBlueprint = if (isVariation) null else draftBlueprint,
                     slot = activeSlotNum
                 )
-                val generatedBp = result.blueprint.copy(slot = activeSlotNum)
-                activeBlueprint = generatedBp
-                WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, generatedBp)
-                snackbarHostState.showSnackbar("Designed widget for Slot $activeSlotNum!")
+                val updatedBp = result.blueprint.copy(slot = activeSlotNum)
+                draftBlueprint = updatedBp
+                WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, updatedBp)
+                WidgetStudioDataStore.recordRecentBlueprint(context, updatedBp)
+                refreshSlotGlance(activeSlotNum)
+                chatMessages.add(
+                    ChatEntry(
+                        isUser = false,
+                        text = result.explanation,
+                        modelTag = result.engineUsed
+                    )
+                )
             } catch (e: Exception) {
-                val msg = e.localizedMessage ?: "Generation failed. Check your API key in Settings."
+                val msg = e.localizedMessage ?: "Couldn't generate widget. Check your API key."
+                chatMessages.add(
+                    ChatEntry(
+                        isUser = false,
+                        text = "Couldn't complete that request: $msg"
+                    )
+                )
                 snackbarHostState.showSnackbar(msg)
-                if (savedApiKey.isBlank()) {
-                    showSettingsSheet = true
-                }
             } finally {
                 isGenerating = false
             }
         }
     }
 
-    // Handle Android system back button
-    BackHandler(enabled = showHeroWelcome || currentTab != AppNavTab.HOME) {
-        if (showHeroWelcome) {
-            showHeroWelcome = false
-        } else if (currentTab != AppNavTab.HOME) {
-            currentTab = AppNavTab.HOME
+    fun refreshLiveMetricFor(bp: WidgetBlueprint, slotNum: Int) {
+        val url = bp.apiUrl
+        if (url.isNullOrBlank()) {
+            scope.launch {
+                refreshSlotGlance(slotNum)
+                snackbarHostState.showSnackbar("Slot $slotNum refreshed.")
+            }
+            return
+        }
+        isRefreshingLive = true
+        scope.launch {
+            val fresh = AiWidgetEngine.fetchLiveApiMetric(url, bp.apiJsonPath, bp.apiUnit)
+            isRefreshingLive = false
+            if (fresh != null) {
+                val updated = bp.copy(
+                    primaryMetric = fresh,
+                    lastUpdated = AiWidgetEngine.currentTimeLabel(),
+                    lastUpdatedMillis = System.currentTimeMillis()
+                )
+                if (slotNum == activeSlotNum) draftBlueprint = updated
+                WidgetStudioDataStore.saveSlotBlueprint(context, slotNum, updated)
+                refreshSlotGlance(slotNum)
+                snackbarHostState.showSnackbar("Updated: $fresh")
+            } else {
+                snackbarHostState.showSnackbar("Couldn't reach live feed right now.")
+            }
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.surface,
-        bottomBar = {
-            if (!showHeroWelcome) {
-                BottomNavigationBar(
-                    currentTab = currentTab,
-                    onTabSelected = { tab ->
-                        if (tab == AppNavTab.SETTINGS) {
-                            showSettingsSheet = true
-                        } else {
-                            currentTab = tab
-                        }
-                    }
-                )
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val spoken = matches?.firstOrNull()?.trim().orEmpty()
+            if (spoken.isNotBlank()) {
+                submitPrompt(spoken)
             }
         }
-    ) { innerPadding ->
+    }
+
+    fun launchVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Describe your widget…")
+        }
+        try {
+            voiceLauncher.launch(intent)
+        } catch (_: Exception) {
+            scope.launch { snackbarHostState.showSnackbar("Voice input isn't available on this device.") }
+        }
+    }
+
+    BackHandler(enabled = replayIntro || destination != StudioDestination.HOME) {
+        if (replayIntro) {
+            replayIntro = false
+        } else {
+            destination = StudioDestination.HOME
+        }
+    }
+
+    // Hold obsidian background while DataStore resolves initial onboarding flag
+    if (onboardingDone == null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            AnimatedContent(
-                targetState = showHeroWelcome,
-                transitionSpec = {
-                    fadeIn() togetherWith fadeOut()
-                },
-                label = "HeroWelcomeTransition"
-            ) { isHero ->
-                if (isHero) {
-                    // =========================================================
-                    // SCREEN 1: HERO ONBOARDING ("Make big ideas feel doable")
-                    // =========================================================
-                    HeroWelcomeScreen(
-                        onStartClicked = {
-                            showHeroWelcome = false
-                            currentTab = AppNavTab.STUDIO
-                        },
-                        onClose = { showHeroWelcome = false }
-                    )
-                } else {
-                    // Centered Tablet Viewport (Max 640.dp)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 640.dp),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        AnimatedContent(
-                            targetState = currentTab,
-                            transitionSpec = {
-                                (slideInHorizontally { width -> width / 4 } + fadeIn()) togetherWith
-                                        (slideOutHorizontally { width -> -width / 4 } + fadeOut())
-                            },
-                            label = "TabTransition"
-                        ) { targetTab ->
-                            when (targetTab) {
-                                AppNavTab.HOME -> {
-                                    // =========================================
-                                    // SCREEN 2: HOME DASHBOARD (Ronas IT Dribbble)
-                                    // =========================================
-                                    HomeDashboardView(
-                                        activeSlot = activeSlotNum,
-                                        onOpenStudio = { currentTab = AppNavTab.STUDIO },
-                                        onShowHero = { showHeroWelcome = true },
-                                        onSelectTemplate = { selectedBlueprint ->
-                                            activeBlueprint = selectedBlueprint
-                                            scope.launch {
-                                                WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, selectedBlueprint)
-                                            }
-                                            currentTab = AppNavTab.STUDIO
-                                        },
-                                        onOpenSettings = { showSettingsSheet = true }
-                                    )
-                                }
-                                AppNavTab.STUDIO -> {
-                                    // =========================================
-                                    // SCREEN 3: INTERACTIVE STUDIO & CHAT
-                                    // =========================================
-                                    StudioChatView(
-                                        activeBlueprint = activeBlueprint,
-                                        activeSlot = activeSlotNum,
-                                        isGenerating = isGenerating,
-                                        lastPrompt = lastUserPrompt,
-                                        promptInput = promptInput,
-                                        onPromptChange = { promptInput = it },
-                                        onSubmitPrompt = { prompt -> submitPrompt(prompt) },
-                                        onTryAgain = { submitPrompt(activeBlueprint.lastPrompt.ifBlank { lastUserPrompt }, isVariation = true) },
-                                        onUpdateSize = { newSize ->
-                                            activeBlueprint = activeBlueprint.copy(size = newSize)
-                                            scope.launch {
-                                                WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, activeBlueprint)
-                                            }
-                                        },
-                                        onBlueprintUpdate = { updated ->
-                                            activeBlueprint = updated
-                                            scope.launch {
-                                                WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, updated)
-                                            }
-                                        },
-                                        onRefreshLiveMetric = {
-                                            val url = activeBlueprint.apiUrl
-                                            if (!url.isNullOrBlank()) {
-                                                scope.launch {
-                                                    val freshVal = AiWidgetEngine.fetchLiveApiMetric(
-                                                        url,
-                                                        activeBlueprint.apiJsonPath,
-                                                        activeBlueprint.apiUnit
-                                                    )
-                                                    if (freshVal != null) {
-                                                        activeBlueprint = activeBlueprint.copy(
-                                                            primaryMetric = freshVal,
-                                                            lastUpdated = "Just now"
-                                                        )
-                                                        WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, activeBlueprint)
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        onAddToHomeScreen = {
-                                            scope.launch {
-                                                WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, activeBlueprint)
-                                                when (activeSlotNum) {
-                                                    2 -> Slot2Widget().updateAll(context)
-                                                    3 -> Slot3Widget().updateAll(context)
-                                                    else -> Slot1Widget().updateAll(context)
-                                                }
-                                                pinWidgetToHomeScreen(context, activeSlotNum)
-                                            }
-                                        },
-                                        onBack = { currentTab = AppNavTab.HOME },
-                                        onOpenSettings = { showSettingsSheet = true }
-                                    )
-                                }
-                                AppNavTab.SLOTS -> {
-                                    // =========================================
-                                    // SLOTS MANAGEMENT VIEW
-                                    // =========================================
-                                    SlotsManagementView(
-                                        activeSlotNum = activeSlotNum,
-                                        slot1 = slot1Blueprint,
-                                        slot2 = slot2Blueprint,
-                                        slot3 = slot3Blueprint,
-                                        onSelectSlot = { sNum ->
-                                            scope.launch {
-                                                WidgetStudioDataStore.setActiveSlot(context, sNum)
-                                                currentTab = AppNavTab.STUDIO
-                                            }
-                                        },
-                                        onResetSlot = { sNum ->
-                                            scope.launch {
-                                                WidgetStudioDataStore.resetSlot(context, sNum)
-                                                snackbarHostState.showSnackbar("Slot $sNum restored to defaults.")
-                                            }
-                                        },
-                                        onPinSlot = { sNum ->
-                                            pinWidgetToHomeScreen(context, sNum)
-                                        }
-                                    )
-                                }
-                                AppNavTab.SETTINGS -> {
-                                    // Settings bottom sheet opens
-                                    Box(modifier = Modifier.fillMaxSize())
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Settings Modal Bottom Sheet
-        if (showSettingsSheet) {
-            GeminiSettingsBottomSheet(
-                currentKey = savedApiKey,
-                onDismiss = { showSettingsSheet = false },
-                onSaveKey = { newKey ->
-                    scope.launch {
-                        WidgetStudioDataStore.saveGeminiApiKey(context, newKey)
-                        showSettingsSheet = false
-                        snackbarHostState.showSnackbar("Gemini API Key saved securely.")
-                    }
-                }
-            )
-        }
-    }
-}
-
-// =============================================================================
-// 1. SCREEN 1: HERO ONBOARDING ("Make big ideas feel doable")
-// With Luminous Waveform & Draggable "Swipe to start" slider
-// =============================================================================
-@Composable
-fun HeroWelcomeScreen(
-    onStartClicked: () -> Unit,
-    onClose: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF0F0E17)) // Midnight Deep Space
-    ) {
-        // Floating Top Close Icon
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier
-                .statusBarsPadding()
-                .padding(16.dp)
-                .align(Alignment.TopEnd)
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF1F1D32))
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close",
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 28.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Hero Typography
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                // Sparkle Badge
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF1F1D32),
-                    border = BorderStroke(1.dp, Color(0xFF322E4E))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = Color(0xFFFF6E6A),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Widget Studio AI",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFFFDBCE)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Text(
-                    text = "Make big ideas\nfeel doable",
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 44.sp,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = "Your AI assistant for intelligent Android widgets, research, planning, and more.",
-                    fontSize = 14.sp,
-                    color = Color(0xFFB4B0C7),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 20.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-            }
-
-            // Animated Luminous Waveform Graphic
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(260.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                LuminousWaveform(
-                    modifier = Modifier.fillMaxSize(),
-                    baseColor = Color(0xFFFF6E6A),
-                    secondaryColor = Color(0xFFE93B81),
-                    accentColor = Color(0xFF8B5CF6)
-                )
-            }
-
-            // Interactive Draggable "Swipe to start" Slider
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                SwipeToStartSlider(
-                    onUnlocked = onStartClicked,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-}
-
-// =============================================================================
-// 2. SCREEN 2: HOME DASHBOARD (Greeting, Starburst Card, History & Templates)
-// =============================================================================
-@Composable
-fun HomeDashboardView(
-    activeSlot: Int,
-    onOpenStudio: () -> Unit,
-    onShowHero: () -> Unit,
-    onSelectTemplate: (WidgetBlueprint) -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    var selectedFilter by remember { mutableStateOf("All") }
-    val filters = remember { listOf("All", "Tasks", "Focus", "Daily", "System", "Live API") }
-
-    val starterTemplates = remember {
-        listOf(
-            Triple(
-                WidgetBlueprint(
-                    title = "Galaxy Tab S10 FE",
-                    subtitle = "System Hardware Glance",
-                    archetype = WidgetArchetype.DEVICE_STATS,
-                    primaryMetric = "88%",
-                    size = WidgetSize.SIZE_4X2
-                ),
-                "System",
-                "Battery, storage, and Wi-Fi 6 status glance"
-            ),
-            Triple(
-                WidgetBlueprint(
-                    title = "Daily Priorities",
-                    subtitle = "Interactive Tasks",
-                    archetype = WidgetArchetype.CHECKLIST,
-                    items = listOf("Morning System Design Review", "Record Kotlin Demo", "Gym & Posture Workout", "Refactor Widget Studio"),
-                    checkedStates = listOf(true, false, false, false),
-                    primaryMetric = "1/4 Done",
-                    size = WidgetSize.SIZE_4X2
-                ),
-                "Tasks",
-                "Checkable priority tasks with live progress"
-            ),
-            Triple(
-                WidgetBlueprint(
-                    title = "Focus Session",
-                    subtitle = "Pomodoro Study Timer",
-                    archetype = WidgetArchetype.TIMER,
-                    timerSeconds = 1500,
-                    timerRemaining = 1500,
-                    primaryMetric = "25:00",
-                    size = WidgetSize.SIZE_2X2
-                ),
-                "Focus",
-                "25-minute Pomodoro timer with play/pause"
-            ),
-            Triple(
-                WidgetBlueprint(
-                    title = "Daily Stoic Wisdom",
-                    subtitle = "Marcus Aurelius",
-                    archetype = WidgetArchetype.QUOTE,
-                    primaryMetric = "You have power over your mind - not outside events. Realize this, and you will find strength.",
-                    size = WidgetSize.SIZE_2X2
-                ),
-                "Daily",
-                "Daily philosophical inspiration card"
-            ),
-            Triple(
-                WidgetBlueprint(
-                    title = "Live Weather Glance",
-                    subtitle = "New Delhi • Current",
-                    archetype = WidgetArchetype.LIVE_METRIC,
-                    primaryMetric = "22°C",
-                    apiUrl = "https://api.open-meteo.com/v1/forecast?latitude=28.5355&longitude=77.3910&current_weather=true",
-                    apiJsonPath = "current_weather.temperature",
-                    apiUnit = "°C",
-                    size = WidgetSize.SIZE_4X2
-                ),
-                "Live API",
-                "Real-time Open-Meteo weather temperature"
-            ),
-            Triple(
-                WidgetBlueprint(
-                    title = "Daily Hydration",
-                    subtitle = "Water Tracker",
-                    archetype = WidgetArchetype.COUNTER,
-                    counterValue = 5,
-                    counterTarget = 8,
-                    counterUnit = "glasses",
-                    primaryMetric = "5 / 8 glasses",
-                    size = WidgetSize.SIZE_2X2
-                ),
-                "Daily",
-                "Interactive + / − habit tracker"
-            )
+                .background(Color(0xFF141122))
         )
+        return
     }
 
-    val filteredList = remember(selectedFilter) {
-        if (selectedFilter == "All") starterTemplates
-        else starterTemplates.filter { it.second == selectedFilter }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        // 1. Top Header: Avatar & Greeting + Notification & Hero Icon
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Avatar with Sparkle Badge
+    AnimatedContent(
+        targetState = showingWelcome,
+        transitionSpec = {
+            fadeIn(tween(420, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(320, easing = FastOutSlowInEasing))
+        },
+        label = "WelcomeVsApp"
+    ) { isWelcome ->
+        if (isWelcome) {
+            WelcomeHeroScreen(
+                showDismissButton = replayIntro,
+                onStart = {
+                    scope.launch {
+                        WidgetStudioDataStore.setOnboardingDone(context, true)
+                    }
+                    replayIntro = false
+                    destination = StudioDestination.HOME
+                },
+                onDismiss = {
+                    replayIntro = false
+                }
+            )
+        } else {
+            Scaffold(
+                snackbarHost = {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.padding(
+                            bottom = if (destination == StudioDestination.CREATE) 10.dp else 78.dp
+                        )
+                    )
+                },
+                containerColor = MaterialTheme.colorScheme.background
+            ) { innerPadding ->
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFFFF9472), Color(0xFFE93B81))
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column {
-                    Text(
-                        text = "Hi, Creator",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "How may I help you today?",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // View Hero Experience Icon
-                IconButton(
-                    onClick = onShowHero,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "Show Hero",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                // Settings Icon
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-
-        // 2. "Next level" Hero Banner Card with Glowing Starburst Nebula
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF1B1A2C), // Deep midnight card
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .clickable { onOpenStudio() }
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // Glowing Rotating Starburst Nebula on the right
-                StarburstNebulaBackground(modifier = Modifier.fillMaxSize())
-
-                Column(
-                    modifier = Modifier
                         .fillMaxSize()
-                        .padding(22.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                        .padding(innerPadding)
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth(0.68f)) {
-                        Text(
-                            text = "Next level",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Unlock Gemini 2.5 Flash, live JSON telemetry, and persistent home screen widgets.",
-                            fontSize = 12.sp,
-                            color = Color(0xFFB4B0C7),
-                            lineHeight = 16.sp
-                        )
-                    }
+                    AnimatedContent(
+                        targetState = destination,
+                        transitionSpec = {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { if (forward) it / 8 else -it / 8 } +
+                                    fadeIn(tween(260))) togetherWith
+                                    (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { if (forward) -it / 8 else it / 8 } +
+                                            fadeOut(tween(180)))
+                        },
+                        label = "MainDestination"
+                    ) { dest ->
+                        when (dest) {
+                            StudioDestination.HOME -> {
+                                HomeDashboardScreen(
+                                    hasApiKey = savedApiKey.isNotBlank(),
+                                    activeSlotNum = activeSlotNum,
+                                    activeBlueprint = draftBlueprint,
+                                    recentBlueprints = recentBlueprints,
+                                    onOpenStudio = { destination = StudioDestination.CREATE },
+                                    onOpenStudioWithPrompt = { prompt ->
+                                        destination = StudioDestination.CREATE
+                                        submitPrompt(prompt)
+                                    },
+                                    onSelectBlueprint = { chosen ->
+                                        val placed = chosen.copy(slot = activeSlotNum)
+                                        draftBlueprint = placed
+                                        scope.launch {
+                                            WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, placed)
+                                            refreshSlotGlance(activeSlotNum)
+                                        }
+                                        chatMessages.clear()
+                                        chatMessages.add(
+                                            ChatEntry(
+                                                isUser = false,
+                                                text = "Loaded “${chosen.title}” into Slot $activeSlotNum. Tell me anything you'd like to customize."
+                                            )
+                                        )
+                                        destination = StudioDestination.CREATE
+                                    },
+                                    onOpenWidgetsTab = { destination = StudioDestination.WIDGETS },
+                                    onSyncLiveWidgets = {
+                                        WidgetUpdateWorker.enqueueImmediateSync(context)
+                                        scope.launch {
+                                            refreshSlotGlance(1)
+                                            refreshSlotGlance(2)
+                                            refreshSlotGlance(3)
+                                            snackbarHostState.showSnackbar("Refreshing all home screen widgets…")
+                                        }
+                                    },
+                                    onReplayIntro = { replayIntro = true },
+                                    onOpenSettings = { showSettings = true }
+                                )
+                            }
 
-                    // Pill Button: "Get Started >"
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White,
-                        modifier = Modifier.clickable { onOpenStudio() }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Open Studio",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1B1A2C)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = Color(0xFF1B1A2C),
-                                modifier = Modifier.size(14.dp)
-                            )
+                            StudioDestination.CREATE -> {
+                                val isFav = favorites.any { it.id == draftBlueprint.id }
+                                CreateStudioScreen(
+                                    activeBlueprint = draftBlueprint,
+                                    activeSlotNum = activeSlotNum,
+                                    isFavorite = isFav,
+                                    isGenerating = isGenerating,
+                                    isRefreshingLive = isRefreshingLive,
+                                    chatMessages = chatMessages,
+                                    promptInput = promptInput,
+                                    onPromptChange = { promptInput = it },
+                                    onSubmitPrompt = { submitPrompt(it) },
+                                    onVoiceInput = { launchVoiceInput() },
+                                    onTryAgain = {
+                                        val prompt = draftBlueprint.lastPrompt.ifBlank {
+                                            "Create a clean, useful daily widget"
+                                        }
+                                        submitPrompt(prompt, isVariation = true)
+                                    },
+                                    onSelectSlot = { newSlot ->
+                                        scope.launch {
+                                            WidgetStudioDataStore.setActiveSlot(context, newSlot)
+                                        }
+                                    },
+                                    onUpdateSize = { newSize ->
+                                        val updated = draftBlueprint.copy(size = newSize)
+                                        draftBlueprint = updated
+                                        scope.launch {
+                                            WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, updated)
+                                            refreshSlotGlance(activeSlotNum)
+                                        }
+                                    },
+                                    onUpdateTone = { newTone ->
+                                        val updated = draftBlueprint.copy(accentTone = newTone)
+                                        draftBlueprint = updated
+                                        scope.launch {
+                                            WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, updated)
+                                            refreshSlotGlance(activeSlotNum)
+                                        }
+                                    },
+                                    onBlueprintUpdate = { updated ->
+                                        draftBlueprint = updated
+                                        scope.launch {
+                                            WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, updated)
+                                            refreshSlotGlance(activeSlotNum)
+                                        }
+                                    },
+                                    onRefreshLiveMetric = { refreshLiveMetricFor(draftBlueprint, activeSlotNum) },
+                                    onAddToHomeScreen = {
+                                        scope.launch {
+                                            WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, draftBlueprint)
+                                            refreshSlotGlance(activeSlotNum)
+                                            pinWidgetToHomeScreen(context, activeSlotNum)
+                                        }
+                                    },
+                                    onToggleFavorite = {
+                                        scope.launch {
+                                            val added = WidgetStudioDataStore.toggleFavoriteBlueprint(context, draftBlueprint)
+                                            snackbarHostState.showSnackbar(
+                                                if (added) "Saved to Favorites." else "Removed from Favorites."
+                                            )
+                                        }
+                                    },
+                                    onBack = { destination = StudioDestination.HOME }
+                                )
+                            }
+
+                            StudioDestination.WIDGETS -> {
+                                MyWidgetsScreen(
+                                    activeSlotNum = activeSlotNum,
+                                    slot1 = slot1,
+                                    slot2 = slot2,
+                                    slot3 = slot3,
+                                    favorites = favorites,
+                                    onEditSlot = { slotNum ->
+                                        scope.launch {
+                                            WidgetStudioDataStore.setActiveSlot(context, slotNum)
+                                            destination = StudioDestination.CREATE
+                                        }
+                                    },
+                                    onPinSlot = { slotNum ->
+                                        scope.launch {
+                                            refreshSlotGlance(slotNum)
+                                            pinWidgetToHomeScreen(context, slotNum)
+                                        }
+                                    },
+                                    onRefreshSlot = { slotNum ->
+                                        val target = when (slotNum) {
+                                            2 -> slot2
+                                            3 -> slot3
+                                            else -> slot1
+                                        }
+                                        if (target.archetype == WidgetArchetype.LIVE_METRIC && !target.apiUrl.isNullOrBlank()) {
+                                            refreshLiveMetricFor(target, slotNum)
+                                        } else {
+                                            scope.launch {
+                                                refreshSlotGlance(slotNum)
+                                                snackbarHostState.showSnackbar("Slot $slotNum refreshed.")
+                                            }
+                                        }
+                                    },
+                                    onResetSlot = { slotNum ->
+                                        scope.launch {
+                                            WidgetStudioDataStore.resetSlot(context, slotNum)
+                                            refreshSlotGlance(slotNum)
+                                            snackbarHostState.showSnackbar("Slot $slotNum reset.")
+                                        }
+                                    },
+                                    onLoadFavorite = { fav ->
+                                        val placed = fav.copy(slot = activeSlotNum)
+                                        draftBlueprint = placed
+                                        scope.launch {
+                                            WidgetStudioDataStore.saveSlotBlueprint(context, activeSlotNum, placed)
+                                            refreshSlotGlance(activeSlotNum)
+                                        }
+                                        destination = StudioDestination.CREATE
+                                    },
+                                    onRemoveFavorite = { fav ->
+                                        scope.launch {
+                                            WidgetStudioDataStore.toggleFavoriteBlueprint(context, fav)
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
-                }
-            }
-        }
 
-        // Carousel Dot Indicators
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(18.dp, 5.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-        }
-
-        // 3. History & Starter Templates Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "History & Presets",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Slot $activeSlot Active",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        // Filter Pills Row
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 2.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(filters) { filterTag ->
-                val isSelected = filterTag == selectedFilter
-                Surface(
-                    shape = CircleShape,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    ),
-                    modifier = Modifier.clickable { selectedFilter = filterTag }
-                ) {
-                    Text(
-                        text = filterTag,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-
-        // List of Template / History Items (Matching Dribbble layout)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            filteredList.forEach { (bp, category, description) ->
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectTemplate(bp) }
-                ) {
-                    Row(
+                    // Floating Bottom Pill Navigation Bar (Hidden in Create Studio for focus, like Screen 3)
+                    AnimatedVisibility(
+                        visible = destination != StudioDestination.CREATE,
+                        enter = slideInVertically(tween(260)) { it } + fadeIn(),
+                        exit = slideOutVertically(tween(220)) { it } + fadeOut(),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 24.dp, vertical = 14.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            // Icon Badge
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = when (bp.archetype) {
-                                            WidgetArchetype.DEVICE_STATS -> Icons.Default.Speed
-                                            WidgetArchetype.CHECKLIST -> Icons.Default.Check
-                                            WidgetArchetype.TIMER -> Icons.Default.Schedule
-                                            WidgetArchetype.QUOTE -> Icons.Default.FormatQuote
-                                            WidgetArchetype.LIVE_METRIC -> Icons.Default.AutoAwesome
-                                            else -> Icons.Default.Dashboard
-                                        },
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column {
-                                Text(
-                                    text = bp.title,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = description,
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Select",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                        FloatingPillNavBar(
+                            current = destination,
+                            onSelect = { destination = it }
                         )
                     }
                 }
             }
-        }
-    }
-}
 
-// =============================================================================
-// 3. SCREEN 3: INTERACTIVE STUDIO & CONVERSATIONAL CHAT
-// (Back arrow, Voice equalizer bar, Live preview, Gemini orb, Send bar)
-// =============================================================================
-@Composable
-fun StudioChatView(
-    activeBlueprint: WidgetBlueprint,
-    activeSlot: Int,
-    isGenerating: Boolean,
-    lastPrompt: String,
-    promptInput: String,
-    onPromptChange: (String) -> Unit,
-    onSubmitPrompt: (String) -> Unit,
-    onTryAgain: () -> Unit,
-    onUpdateSize: (WidgetSize) -> Unit,
-    onBlueprintUpdate: (WidgetBlueprint) -> Unit,
-    onRefreshLiveMetric: () -> Unit,
-    onAddToHomeScreen: () -> Unit,
-    onBack: () -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    val starterChips = remember {
-        listOf(
-            "🌤️ Live Weather" to "Live weather temperature using Open-Meteo public API",
-            "📜 Daily Stoic" to "Marcus Aurelius stoic mindset quote card",
-            "⏱️ 25m Focus" to "25-minute Pomodoro study focus timer",
-            "✅ Study Tasks" to "4 daily study priority tasks checklist"
-        )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // 1. Top Header: Back Arrow, Title, Slot Badge, Settings
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column {
-                    Text(
-                        text = "Widget Studio",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Slot $activeSlot Active",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Settings",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        // 2. Chat Conversation Bubbles (Matching Dribbble layout)
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // User Prompt Bubble (Dark Pill on Right)
-            Surface(
-                shape = RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp),
-                color = Color(0xFF1B1A28),
-                modifier = Modifier.align(Alignment.End)
-            ) {
-                Text(
-                    text = lastPrompt.ifBlank { "Create an inspiring custom widget" },
-                    fontSize = 13.sp,
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-            }
-
-            // AI Response Bubble
-            Surface(
-                shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth(0.92f)
-            ) {
-                Text(
-                    text = "Here is your custom Material You widget blueprint. You can interact with it below, adjust its size, or pin it to your home screen.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(14.dp)
-                )
-            }
-
-            // Audio Equalizer Voice Note Player (Screen 3 Reference)
-            AudioEqualizerPlayer(
-                modifier = Modifier.fillMaxWidth(0.85f),
-                initialPlaying = true
-            )
-        }
-
-        // 3. Center Stage Live Interactive Widget Preview
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(240.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isGenerating) {
-                    GeminiFloatingOrb(statusText = "Synthesizing widget with Gemini 2.5 Flash...")
-                } else {
-                    LiveWidgetCard(
-                        blueprint = activeBlueprint,
-                        onBlueprintUpdate = onBlueprintUpdate,
-                        onRefreshLiveMetric = onRefreshLiveMetric,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
-
-        // 4. Exact 3 Controls Beneath Preview
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Size Pill (2x2 / 4x2)
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Row(modifier = Modifier.padding(3.dp)) {
-                    listOf(WidgetSize.SIZE_2X2 to "2×2", WidgetSize.SIZE_4X2 to "4×2").forEach { (sz, label) ->
-                        val isSelected = activeBlueprint.size == sz
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            modifier = Modifier.clickable { onUpdateSize(sz) }
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Try Again Pill Button
-            OutlinedButton(
-                onClick = onTryAgain,
-                shape = CircleShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Try again",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            // Primary Add to Home Screen Pill Button
-            Button(
-                onClick = onAddToHomeScreen,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Add to Home screen",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // 5. Starter Chips Row
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(starterChips) { (chipLabel, chipPrompt) ->
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                    modifier = Modifier.clickable {
-                        onPromptChange(chipPrompt)
-                        onSubmitPrompt(chipPrompt)
-                    }
-                ) {
-                    Text(
-                        text = chipLabel,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-
-        // 6. Bottom Prompt Pill Bar (Matching Screen 3)
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextField(
-                    value = promptInput,
-                    onValueChange = onPromptChange,
-                    placeholder = {
-                        Text(
-                            text = "Describe your widget...",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = {
-                        onSubmitPrompt(promptInput)
-                    }),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-
-                // Token Badge "+ 45"
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    modifier = Modifier.padding(end = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = Color(0xFFFF6E6A),
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "+ 45",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                // Send Button
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clickable(enabled = !isGenerating) {
-                            onSubmitPrompt(promptInput)
-                        }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (isGenerating) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "Send",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// =============================================================================
-// 4. SLOTS MANAGEMENT VIEW
-// =============================================================================
-@Composable
-fun SlotsManagementView(
-    activeSlotNum: Int,
-    slot1: WidgetBlueprint,
-    slot2: WidgetBlueprint,
-    slot3: WidgetBlueprint,
-    onSelectSlot: (Int) -> Unit,
-    onResetSlot: (Int) -> Unit,
-    onPinSlot: (Int) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column {
-            Text(
-                text = "Glance Slots",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Each slot powers an independent Android Home Screen widget.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        listOf(
-            Triple(1, slot1, activeSlotNum == 1),
-            Triple(2, slot2, activeSlotNum == 2),
-            Triple(3, slot3, activeSlotNum == 3)
-        ).forEach { (sNum, bp, isActive) ->
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(
-                    width = if (isActive) 2.dp else 1.dp,
-                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelectSlot(sNum) }
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Text(
-                                text = "Slot $sNum ${if (isActive) "• Active" else ""}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(
-                                onClick = { onPinSlot(sNum) },
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text("Pin to Home", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-
-                            IconButton(
-                                onClick = { onResetSlot(sNum) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.RestartAlt,
-                                    contentDescription = "Reset",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = bp.title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${bp.size.cellsText} • ${bp.archetype.displayName}",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-// =============================================================================
-// 5. SLEEK BOTTOM NAVIGATION BAR (Screen 2 Reference)
-// =============================================================================
-@Composable
-fun BottomNavigationBar(
-    currentTab: AppNavTab,
-    onTabSelected: (AppNavTab) -> Unit
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val tabs = listOf(
-                        AppNavTab.HOME to Icons.Default.Home,
-                        AppNavTab.STUDIO to Icons.Default.ChatBubbleOutline,
-                        AppNavTab.SLOTS to Icons.Default.Bookmark,
-                        AppNavTab.SETTINGS to Icons.Default.Person
-                    )
-
-                    tabs.forEach { (tab, icon) ->
-                        val isSelected = currentTab == tab
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            modifier = Modifier.clickable { onTabSelected(tab) }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = tab.label,
-                                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                if (isSelected) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = tab.label,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// =============================================================================
-// 6. GEMINI SETTINGS BOTTOM SHEET
-// =============================================================================
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GeminiSettingsBottomSheet(
-    currentKey: String,
-    onDismiss: () -> Unit,
-    onSaveKey: (String) -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var keyInput by remember { mutableStateOf(currentKey) }
-    var passwordVisible by remember { mutableStateOf(false) }
-    var isValidating by remember { mutableStateOf(false) }
-    var validationFeedback by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Gemini AI Settings",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Model: gemini-2.5-flash with structured JSON responseSchema",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-
-            Text(
-                text = "Enter your Google AI Studio API key below. Stored securely in Preferences DataStore on device.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 16.sp
-            )
-
-            OutlinedTextField(
-                value = keyInput,
-                onValueChange = {
-                    keyInput = it
-                    validationFeedback = null
-                },
-                label = { Text("Gemini API Key") },
-                placeholder = { Text("AIzaSy...") },
-                singleLine = true,
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = "Toggle visibility"
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
-            )
-
-            validationFeedback?.let { feedback ->
-                Text(
-                    text = feedback,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (feedback.startsWith("✓")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        if (keyInput.isBlank()) {
-                            validationFeedback = "Please enter an API key first."
-                            return@OutlinedButton
-                        }
-                        isValidating = true
-                        validationFeedback = null
+            if (showSettings) {
+                SettingsSheet(
+                    currentKey = savedApiKey,
+                    currentThemeMode = themeMode,
+                    hasRecentHistory = recentBlueprints.isNotEmpty(),
+                    onDismiss = { showSettings = false },
+                    onSaveKey = { key ->
                         scope.launch {
-                            val res = AiWidgetEngine.validateApiKey(keyInput)
-                            isValidating = false
-                            validationFeedback = if (res.isSuccess) {
-                                "✓ Key validated successfully with Gemini!"
-                            } else {
-                                "Validation failed: ${res.exceptionOrNull()?.localizedMessage}"
-                            }
+                            WidgetStudioDataStore.saveGeminiApiKey(context, key)
+                            showSettings = false
+                            snackbarHostState.showSnackbar(
+                                if (key.isBlank()) "API key cleared." else "Gemini API key saved on device."
+                            )
                         }
                     },
-                    shape = CircleShape,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (isValidating) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                    } else {
-                        Text("Validate Key", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    onSelectTheme = { mode ->
+                        scope.launch {
+                            WidgetStudioDataStore.setThemeMode(context, mode)
+                            onThemeChange(mode)
+                        }
+                    },
+                    onReplayIntro = { replayIntro = true },
+                    onClearHistory = {
+                        scope.launch {
+                            WidgetStudioDataStore.clearRecentBlueprints(context)
+                            snackbarHostState.showSnackbar("Recent AI history cleared.")
+                        }
                     }
-                }
+                )
+            }
+        }
+    }
+}
 
-                Button(
-                    onClick = { onSaveKey(keyInput) },
+@Composable
+private fun FloatingPillNavBar(
+    current: StudioDestination,
+    onSelect: (StudioDestination) -> Unit
+) {
+    val palette = LocalStudioPalette.current
+
+    Surface(
+        shape = CircleShape,
+        color = palette.navBarBg,
+        border = BorderStroke(1.dp, palette.cardBorder),
+        modifier = Modifier
+            .shadow(
+                elevation = if (palette.isDark) 0.dp else 14.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.08f),
+                spotColor = Color.Black.copy(alpha = 0.10f)
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StudioDestination.entries.forEach { dest ->
+                val selected = current == dest
+                val bg by animateColorAsState(
+                    targetValue = if (selected) palette.navBarActivePill else Color.Transparent,
+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+                    label = "NavBg"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (selected) palette.navBarActiveContent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "NavFg"
+                )
+
+                Surface(
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier.weight(1f)
+                    color = bg,
+                    modifier = Modifier.bounceClick { onSelect(dest) }
                 ) {
-                    Text("Save Key", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.padding(
+                            horizontal = if (selected) 18.dp else 16.dp,
+                            vertical = 10.dp
+                        ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = dest.icon,
+                            contentDescription = dest.label,
+                            tint = fg,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        if (selected) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = dest.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = fg
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-// =============================================================================
-// LAUNCHER PINNING HELPER
-// =============================================================================
 private fun pinWidgetToHomeScreen(context: Context, slotNum: Int) {
     val appWidgetManager = AppWidgetManager.getInstance(context)
     val receiverClass = when (slotNum) {
@@ -1671,13 +675,17 @@ private fun pinWidgetToHomeScreen(context: Context, slotNum: Int) {
     val provider = ComponentName(context, receiverClass)
 
     if (appWidgetManager.isRequestPinAppWidgetSupported) {
-        val success = appWidgetManager.requestPinAppWidget(provider, null, null)
-        if (success) {
-            Toast.makeText(context, "Pinning Slot $slotNum widget to home screen...", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, "Launcher rejected pinning request.", Toast.LENGTH_SHORT).show()
-        }
+        val ok = appWidgetManager.requestPinAppWidget(provider, null, null)
+        Toast.makeText(
+            context,
+            if (ok) "Confirm placement to add Slot $slotNum." else "Touch and hold home screen to add Slot $slotNum.",
+            Toast.LENGTH_SHORT
+        ).show()
     } else {
-        Toast.makeText(context, "Touch and hold home screen to add Slot $slotNum widget.", Toast.LENGTH_LONG).show()
+        Toast.makeText(
+            context,
+            "Touch and hold home screen to add Widget Studio · Slot $slotNum.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 }
