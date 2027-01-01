@@ -58,14 +58,27 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk WidgetStudio.apk
           cp app/build/outputs/apk/debug/app-debug.apk WidgetStudio-debug.apk
-          gh release delete latest --cleanup-tag --yes 2>/dev/null || true
-          gh release create latest WidgetStudio.apk WidgetStudio-debug.apk \
-            --title "Widget Studio Latest Build" \
-            --notes "### 📱 Widget Studio Latest APK
+          NOTES="### Widget Studio 2.0 Latest APK
           Direct download links for Android phones and Samsung Galaxy tablets (Galaxy Tab S10 FE):
 
-          - **[👉 Direct Download WidgetStudio.apk](https://github.com/${{ github.repository }}/releases/latest/download/WidgetStudio.apk)**
-          - **[👉 Direct Download WidgetStudio-debug.apk](https://github.com/${{ github.repository }}/releases/latest/download/WidgetStudio-debug.apk)**
+          - **[Direct Download WidgetStudio.apk](https://github.com/${{ github.repository }}/releases/latest/download/WidgetStudio.apk)**
+          - **[Direct Download WidgetStudio-debug.apk](https://github.com/${{ github.repository }}/releases/latest/download/WidgetStudio-debug.apk)**
 
-          Automatically built from commit \`${{ github.sha }}\` on branch \`${{ github.ref_name }}\`." \
-            --target main
+          Automatically built from commit \`${{ github.sha }}\` on branch \`${{ github.ref_name }}\`."
+
+          for attempt in 1 2 3; do
+            if gh release view latest >/dev/null 2>&1; then
+              if gh release upload latest WidgetStudio.apk WidgetStudio-debug.apk --clobber && \
+                 gh release edit latest --title "Widget Studio 2.0" --notes "$NOTES" --target main; then
+                exit 0
+              fi
+            else
+              if gh release create latest WidgetStudio.apk WidgetStudio-debug.apk \
+                   --title "Widget Studio 2.0" --notes "$NOTES" --target main; then
+                exit 0
+              fi
+            fi
+            echo "Release publish attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
+          exit 1
